@@ -103,3 +103,10 @@ export const CheckIcon = ({ size = 11, color = colors.white, strokeWidth = 2.3 }
     <Path d="M2.5 6.2 5 8.6 9.5 3.8" />
   </Svg>
 );
+
+/** Folder — the project card's ring glyph (path from Nidham Project Card.dc.html). */
+export const FolderIcon = ({ size = 20, color = colors.green, strokeWidth = 1.7 }: IconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 21 21" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M3 5.5A1.5 1.5 0 0 1 4.5 4h3.5l1.6 2.2h6.9A1.5 1.5 0 0 1 18 7.7v7.8A1.5 1.5 0 0 1 16.5 17h-12A1.5 1.5 0 0 1 3 15.5Z" />
+  </Svg>
+);

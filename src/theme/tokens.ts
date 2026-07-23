@@ -25,6 +25,8 @@ export const colors = {
   hairline: '#EDE8DD', // prayer / akhira row bottom borders
   hairline2: '#F4F0E6', // dunya card inner row borders
   timeline: '#E8E3D7', // the vertical spine
+  ringTrack: '#EDE9DF', // unfilled track of the project progress ring
+  phaseDot: '#E1DCD0', // upcoming phase dots + connectors on the project card
   tesBorder: '#E6F0EA', // tesbihat card border
   micBg: '#F0ECE2', // mic button bg
   energyLight: '#C4D3C9', // light energy dot
