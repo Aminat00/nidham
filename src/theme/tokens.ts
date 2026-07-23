@@ -34,6 +34,8 @@ export const colors = {
   nodeUpBorder: '#DDD7CA',
   nodeUpGlyph: '#C2BBAE',
   checkBorder: '#CFC9BC', // unchecked checkbox border
+  checkCurrent: '#A9C0B1', // checkbox on the current ("start here") step
+  phaseDim: '#79746B', // title of a phase you haven't reached yet
   white: '#FFFFFF',
 } as const;
 
