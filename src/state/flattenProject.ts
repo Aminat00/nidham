@@ -66,7 +66,9 @@ export function flattenProjectPlan(plan: ProjectPlan, opts: { idSeed: string }):
         energy: s.energy ?? 'light',
         status: 'pending',
         startHere: s.startHere,
-        note: s.note ?? s.estimate,
+        // Keep BOTH: the estimate stays parseable for the day-load ("~2h"), and the
+        // agent's detail rides along as the step's description.
+        note: [s.estimate, s.note].filter(Boolean).join(' · ') || undefined,
       });
     });
   });

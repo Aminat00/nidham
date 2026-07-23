@@ -132,7 +132,12 @@ export function ProjectDetailScreen({
                           >
                             {done ? <CheckIcon size={11} color={colors.white} /> : null}
                           </Pressable>
-                          <Text style={[styles.stepText, done && styles.stepTextDone, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}>{s.title}</Text>
+                          <View style={styles.stepBody}>
+                            <Text style={[styles.stepText, done && styles.stepTextDone, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}>{s.title}</Text>
+                            {s.note && !done ? (
+                              <Text style={[styles.stepNote, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}>{s.note}</Text>
+                            ) : null}
+                          </View>
                         </View>
 
                         {!done ? (
@@ -210,7 +215,9 @@ const styles = StyleSheet.create({
   checkbox: { width: 19, height: 19, borderRadius: 6, borderWidth: 1.5, borderColor: colors.checkBorder, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   checkboxCurrent: { borderColor: colors.checkCurrent },
   checkboxOn: { backgroundColor: colors.green, borderColor: colors.green },
-  stepText: { flex: 1, fontSize: fs(13), fontFamily: ff('600'), color: colors.ink, lineHeight: 18 },
+  stepBody: { flex: 1, gap: 4 },
+  stepText: { fontSize: fs(13), fontFamily: ff('600'), color: colors.ink, lineHeight: 18 },
+  stepNote: { fontSize: fs(11.5), fontFamily: ff('500'), color: colors.muted, lineHeight: 16 },
   stepTextDone: { color: colors.muted2, textDecorationLine: 'line-through' },
   stepMeta: { alignItems: 'center', gap: 8, marginStart: 29 },
   stepWhen: { fontSize: fs(10.5), fontFamily: ff('600'), color: colors.muted },

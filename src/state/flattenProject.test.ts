@@ -65,7 +65,7 @@ describe('flattenProjectPlan', () => {
 });
 
 describe('flattenProjectPlan — estimate/energy on subtasks', () => {
-  it('maps step energy and uses estimate as note when no note', () => {
+  it('maps step energy and keeps BOTH estimate and note (estimate stays parseable)', () => {
     const { items } = flattenProjectPlan(
       { title: 'P', milestones: [{ title: 'M', steps: [
         { title: 'Deep one', energy: 'deep', estimate: '~2h', startHere: true },
@@ -75,8 +75,9 @@ describe('flattenProjectPlan — estimate/energy on subtasks', () => {
     );
     const steps = items.filter((i) => i.category === 'step');
     expect(steps[0].energy).toBe('deep');
-    expect(steps[0].note).toBe('~2h');       // estimate used when no note
+    expect(steps[0].note).toBe('~2h');                 // estimate alone when there's no detail
     expect(steps[1].energy).toBe('admin');
-    expect(steps[1].note).toBe('call first'); // explicit note wins
+    expect(steps[1].note).toBe('~30m · call first');   // estimate leads so "~30m" still parses
+    expect(steps[1].note).toContain('call first');     // …and the detail rides along
   });
 });
