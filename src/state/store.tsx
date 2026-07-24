@@ -126,6 +126,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [summary, setSummary] = useState<string | null>(null);
   const [lastPushedId, setLastPushedId] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  // Bumped to retry a failed cloud pull; a failed pull keeps cloud writes disabled.
+  const [pullAttempt, setPullAttempt] = useState(0);
 
   const phaseRef = useRef<Phase>('idle');
   phaseRef.current = phase;
@@ -139,6 +141,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const langInitRef = useRef(false);
   const cloudPulledRef = useRef<string | null>(null);
   const cloudSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pullRetryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const timesRef = useRef<Times>(PRAYER_TIMES);
   timesRef.current = live?.times ?? PRAYER_TIMES;
 
@@ -147,7 +150,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const persisted = await loadState();
+      const persisted = await loadState(userId);
       if (!alive) return;
       const { items, capturedIds } = buildSeed(lang);
       const byId: Record<string, Item> = {};
@@ -182,12 +185,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // them over local; if the cloud is empty, seed it from the current local state.
   useEffect(() => {
     if (!userId || !hydrated || cloudPulledRef.current === userId) return;
-    cloudPulledRef.current = userId;
     let alive = true;
     (async () => {
-      const remote = await fetchAll(userId);
+      const res = await fetchAll(userId);
       if (!alive) return;
-      if (remote && remote.items.length) {
+
+      if (!res.ok) {
+        // A FAILED pull must never be read as "the cloud is empty" — doing so would push
+        // this device's seed over the user's real rows. Leave the latch open (so the
+        // debounced writer below stays disabled) and retry a few times.
+        if (res.reason === 'error') {
+          // eslint-disable-next-line no-console
+          console.warn(`[store] cloud pull failed (attempt ${pullAttempt + 1}) — not writing this session:`, res.message);
+          if (pullAttempt < 2) {
+            const t = setTimeout(() => setPullAttempt((n) => n + 1), 4000 * (pullAttempt + 1));
+            pullRetryTimer.current = t;
+          }
+        }
+        return;
+      }
+
+      // Only latch AFTER a successful pull — this is what enables cloud writes.
+      cloudPulledRef.current = userId;
+      const remote = res.state;
+      if (remote.items.length) {
         setItemsById((prev) => {
           const next = { ...prev };
           // remote wins for captures — but the day-flow is local-only, and tombstoned ids stay gone.
@@ -196,14 +217,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         });
         if (remote.feedIds.length) setFeedIds(remote.feedIds);
       } else {
-        // First sign-in on this device → push the current items to the cloud.
+        // Genuinely empty cloud (a real 200 with no rows) → first sign-in seeding.
         saveAll(userId, Object.values(itemsRef.current).filter(isSynced), feedIdsRef.current);
       }
     })();
     return () => {
       alive = false;
+      if (pullRetryTimer.current) clearTimeout(pullRetryTimer.current);
     };
-  }, [userId, hydrated]);
+  }, [userId, hydrated, pullAttempt]);
 
   // Reseed on language change (skip the initial run — hydrate handles mount),
   // preserving the user's status/day and their captured items.
@@ -242,7 +264,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (SEED_IDS.has(it.id)) overrides[it.id] = { status: it.status, day: it.day };
       else captures.push(it);
     }
-    saveState({ overrides, captures, feedIds, deletedIds: [...deletedIds] });
+    saveState({ overrides, captures, feedIds, deletedIds: [...deletedIds] }, userId);
 
     if (userId && cloudPulledRef.current === userId) {
       if (cloudSaveTimer.current) clearTimeout(cloudSaveTimer.current);
@@ -537,7 +559,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setSummary(null);
     setPhase('idle');
     setLastPushedId(null);
-    clearState();
+    clearState(userId);
     if (userId) deleteAll(userId);
   }, [lang, userId]);
 

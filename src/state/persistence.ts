@@ -9,8 +9,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Item, Status } from '../types/item';
 import type { Lang } from '../i18n/strings';
 
-const STATE_KEY = 'nidham.state.v1';
 const LANG_KEY = 'nidham.lang.v1';
+
+/**
+ * Item state is namespaced PER USER. Signing out must never leave one account's tasks
+ * where the next account will pick them up (and upload them into that account).
+ * Signed-out / unconfigured use gets its own 'local' bucket.
+ */
+const stateKey = (userId?: string | null) => `nidham.state.v1.${userId ?? 'local'}`;
 
 export interface PersistedState {
   /** status/day for seed-owned items, keyed by id. day may be null (unscheduled). */
@@ -23,18 +29,18 @@ export interface PersistedState {
   deletedIds?: string[];
 }
 
-export async function loadState(): Promise<PersistedState | null> {
+export async function loadState(userId?: string | null): Promise<PersistedState | null> {
   try {
-    const raw = await AsyncStorage.getItem(STATE_KEY);
+    const raw = await AsyncStorage.getItem(stateKey(userId));
     return raw ? (JSON.parse(raw) as PersistedState) : null;
   } catch {
     return null;
   }
 }
 
-export async function saveState(state: PersistedState): Promise<void> {
+export async function saveState(state: PersistedState, userId?: string | null): Promise<void> {
   try {
-    await AsyncStorage.setItem(STATE_KEY, JSON.stringify(state));
+    await AsyncStorage.setItem(stateKey(userId), JSON.stringify(state));
   } catch {
     // Best-effort; never throw into the render path.
   }
@@ -58,17 +64,20 @@ export async function saveLang(lang: Lang): Promise<void> {
 }
 
 /** Wipe the item state (seed overrides + captures + feed) but keep language + session. */
-export async function clearState(): Promise<void> {
+export async function clearState(userId?: string | null): Promise<void> {
   try {
-    await AsyncStorage.removeItem(STATE_KEY);
+    await AsyncStorage.removeItem(stateKey(userId));
   } catch {
     /* ignore */
   }
 }
 
+/** Wipe everything this app owns, including every per-user state bucket. */
 export async function clearAll(): Promise<void> {
   try {
-    await AsyncStorage.multiRemove([STATE_KEY, LANG_KEY]);
+    const keys = await AsyncStorage.getAllKeys();
+    const ours = keys.filter((k) => k.startsWith('nidham.'));
+    await AsyncStorage.multiRemove(ours.length ? ours : [LANG_KEY]);
   } catch {
     /* ignore */
   }

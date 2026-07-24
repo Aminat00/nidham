@@ -81,10 +81,16 @@ function Shell() {
   return <AppInner />;
 }
 
+/**
+ * The store is keyed by user id so signing out tears its state down completely. Without
+ * this, the previous account's items stay in memory and the next sign-in uploads them
+ * into that account.
+ */
 function Gate() {
+  const { user } = useAuth();
   return (
     <PrayerTimesProvider date={TODAY}>
-      <StoreProvider>
+      <StoreProvider key={user?.id ?? 'local'}>
         <Shell />
       </StoreProvider>
     </PrayerTimesProvider>

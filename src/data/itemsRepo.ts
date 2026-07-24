@@ -83,18 +83,27 @@ export interface RepoState {
   feedIds: string[];
 }
 
-/** Fetch all of the user's items + feed order. Null on error/unconfigured. */
-export async function fetchAll(userId: string): Promise<RepoState | null> {
-  if (!supabase) return null;
+/**
+ * Result of a pull. Deliberately discriminated: "the cloud is empty" and "the request
+ * failed" must never be confused — treating a failure as empty pushes local state over
+ * the user's real rows and destroys data.
+ */
+export type FetchResult =
+  | { ok: true; state: RepoState }
+  | { ok: false; reason: 'unconfigured' | 'error'; message?: string };
+
+/** Fetch all of the user's items + feed order. */
+export async function fetchAll(userId: string): Promise<FetchResult> {
+  if (!supabase) return { ok: false, reason: 'unconfigured' };
   const { data, error } = await supabase.from('items').select('*').eq('user_id', userId);
-  if (error || !data) return null;
+  if (error || !data) return { ok: false, reason: 'error', message: error?.message };
   const rows = data as Row[];
   const items = rows.map(rowToItem);
   const feedIds = rows
     .filter((r) => r.in_feed)
     .sort((a, b) => (a.feed_order ?? 0) - (b.feed_order ?? 0))
     .map((r) => r.id);
-  return { items, feedIds };
+  return { ok: true, state: { items, feedIds } };
 }
 
 /** Delete every one of the user's rows (a clean-slate reset). Best-effort. */
