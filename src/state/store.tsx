@@ -21,7 +21,8 @@ import { flattenProjectPlan } from './flattenProject';
 import { runAgent } from '../agent/runAgent';
 import type { ProjectPlan } from '../agent/projectContract';
 import { currentStep, projectProgress, milestonesOf, stepsOf, type ProjectProgress } from '../data/projects';
-import { NOW_ISO, TODAY, PRAYER_TIMES } from '../data/demo';
+import { PRAYER_TIMES } from '../data/demo';
+import { useClock } from './clock';
 import { addDays, dayDiff } from '../utils/dates';
 import { loadState, saveState, clearState, PersistedState } from './persistence';
 import { usePrayerTimes } from '../data/PrayerTimesContext';
@@ -34,7 +35,7 @@ import type { CaptureTask } from '../agent/captureContract';
 const MIN_THINKING_MS = 1500;
 
 /** Item ids the seed owns (language-independent) — the rest are user captures. */
-const SEED_IDS = new Set(buildSeed('en').items.map((i) => i.id));
+const SEED_IDS = new Set(buildSeed('en', '2000-01-01').items.map((i) => i.id));
 
 /**
  * The day-flow categories are owned by the local seed (code), never the cloud: prayers,
@@ -117,6 +118,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const { live } = usePrayerTimes();
   const { user } = useAuth();
   const userId = user?.id ?? null;
+  const { today, nowISO } = useClock();
 
   const [itemsById, setItemsById] = useState<Record<string, Item>>({});
   const [feedIds, setFeedIds] = useState<string[]>([]);
@@ -128,6 +130,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   // Bumped to retry a failed cloud pull; a failed pull keeps cloud writes disabled.
   const [pullAttempt, setPullAttempt] = useState(0);
+  // Dated completion log for the recurring day-flow: "<itemId>|<YYYY-MM-DD>".
+  const [completions, setCompletions] = useState<Set<string>>(new Set());
 
   const phaseRef = useRef<Phase>('idle');
   phaseRef.current = phase;
@@ -142,6 +146,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const cloudPulledRef = useRef<string | null>(null);
   const cloudSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pullRetryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const completionsRef = useRef<Set<string>>(new Set());
+  completionsRef.current = completions;
   const timesRef = useRef<Times>(PRAYER_TIMES);
   timesRef.current = live?.times ?? PRAYER_TIMES;
 
@@ -152,7 +158,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       const persisted = await loadState(userId);
       if (!alive) return;
-      const { items, capturedIds } = buildSeed(lang);
+      const { items, capturedIds } = buildSeed(lang, today);
       const byId: Record<string, Item> = {};
       for (const it of items) byId[it.id] = it;
       if (persisted) {
@@ -160,10 +166,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           const base = byId[id];
           if (!base) continue;
           const ov = persisted.overrides[id];
-          // Day-flow items keep the seed's real-today day/window — only their done status persists.
-          byId[id] = DAYFLOW_CATS.has(base.category) ? { ...base, status: ov.status } : { ...base, ...ov };
+          // Day-flow completion is dated (below), so overrides never carry its status.
+          if (DAYFLOW_CATS.has(base.category)) continue;
+          byId[id] = { ...base, ...ov };
         }
         for (const c of persisted.captures) byId[c.id] = c;
+        const log = new Set(persisted.completions ?? []);
+        setCompletions(log);
+        for (const it of Object.values(byId)) {
+          if (DAYFLOW_CATS.has(it.category)) byId[it.id] = { ...it, status: log.has(`${it.id}|${today}`) ? 'done' : 'pending' };
+        }
         const deleted = new Set(persisted.deletedIds ?? []);
         for (const id of deleted) delete byId[id]; // keep deleted seed items gone
         setDeletedIds(deleted);
@@ -227,32 +239,35 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
   }, [userId, hydrated, pullAttempt]);
 
-  // Reseed on language change (skip the initial run — hydrate handles mount),
-  // preserving the user's status/day and their captured items.
+  // Reseed on language change OR when the day rolls over (skip the initial run — hydrate
+   // handles mount). Preserves the user's captures; the day-flow is re-dated to the new
+   // day and its done-state is re-read from the dated completion log, so a new morning
+   // always starts untouched and yesterday's ticks stay in history.
   useEffect(() => {
     if (!langInitRef.current) {
       langInitRef.current = true;
       return;
     }
     const snapshot = itemsRef.current;
-    const { items } = buildSeed(lang);
+    const { items } = buildSeed(lang, today);
     const next: Record<string, Item> = {};
     for (const item of items) {
       if (deletedIdsRef.current.has(item.id)) continue; // stay deleted across a reseed
       const prior = snapshot[item.id];
       // Day-flow keeps the fresh seed day/window; other seed items keep the user's day too.
-      next[item.id] = prior
-        ? DAYFLOW_CATS.has(item.category)
-          ? { ...item, status: prior.status }
-          : { ...item, status: prior.status, day: prior.day }
-        : item;
+      if (DAYFLOW_CATS.has(item.category)) {
+        // seed day/window wins; completion comes from the log for THIS day
+        next[item.id] = { ...item, status: completionsRef.current.has(`${item.id}|${today}`) ? 'done' : 'pending' };
+      } else {
+        next[item.id] = prior ? { ...item, status: prior.status, day: prior.day } : item;
+      }
     }
     for (const id of Object.keys(snapshot)) {
       if (!(id in next)) next[id] = snapshot[id]; // user captures
     }
     setItemsById(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lang]);
+  }, [lang, today]);
 
   // Persist (best-effort) whenever items/feed change, after hydration: always to the
   // local cache, and — when signed in — write through to Supabase (debounced).
@@ -261,10 +276,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const overrides: PersistedState['overrides'] = {};
     const captures: Item[] = [];
     for (const it of Object.values(itemsById)) {
+      if (DAYFLOW_CATS.has(it.category)) continue; // its completion lives in the dated log
       if (SEED_IDS.has(it.id)) overrides[it.id] = { status: it.status, day: it.day };
       else captures.push(it);
     }
-    saveState({ overrides, captures, feedIds, deletedIds: [...deletedIds] }, userId);
+    saveState({ overrides, captures, feedIds, deletedIds: [...deletedIds], completions: [...completions] }, userId);
 
     if (userId && cloudPulledRef.current === userId) {
       if (cloudSaveTimer.current) clearTimeout(cloudSaveTimer.current);
@@ -272,7 +288,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         saveAll(userId, Object.values(itemsById).filter(isSynced), feedIds);
       }, 600);
     }
-  }, [itemsById, feedIds, deletedIds, userId]);
+  }, [itemsById, feedIds, deletedIds, completions, userId]);
 
   const upsertItems = useCallback((incoming: Item[]) => {
     setItemsById((prev) => {
@@ -304,7 +320,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const res = await runAgent({
         capture: trimmed,
         context: {
-          now: NOW_ISO,
+          now: nowISO(),
           lang,
           prayerTimes: live?.times ?? PRAYER_TIMES,
           existingItems,
@@ -328,13 +344,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const toggleDone = useCallback((id: string) => {
-    setItemsById((prev) => {
-      const item = prev[id];
-      if (!item) return prev;
-      const status: Item['status'] = item.status === 'done' ? 'pending' : 'done';
-      return { ...prev, [id]: { ...item, status } };
-    });
-  }, []);
+    const item = itemsRef.current[id];
+    if (!item) return;
+    const nextStatus: Item['status'] = item.status === 'done' ? 'pending' : 'done';
+    // Recurring worship is completed PER DAY, not once and forever.
+    if (DAYFLOW_CATS.has(item.category)) {
+      const key = `${id}|${today}`;
+      setCompletions((prev) => {
+        const next = new Set(prev);
+        if (nextStatus === 'done') next.add(key);
+        else next.delete(key);
+        return next;
+      });
+    }
+    setItemsById((prev) => (prev[id] ? { ...prev, [id]: { ...prev[id], status: nextStatus } } : prev));
+  }, [today]);
 
   const pushToTomorrow = useCallback((id: string) => {
     setItemsById((prev) => {
@@ -411,7 +435,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       (i) => i.day && i.status !== 'done' && (i.category === 'task' || i.category === 'errand'),
     );
     const bucketOf = (day: string): TimeBucket => {
-      const d = dayDiff(TODAY, day);
+      const d = dayDiff(today, day);
       if (d < 0) return 'overdue';
       if (d === 0) return 'today';
       if (d === 1) return 'tomorrow';
@@ -530,7 +554,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         [id]: {
           ...it,
-          day: TODAY,
+          day: today,
           window,
           sortTime: addMinutes(windowBaseTime(window, timesRef.current), 10),
           status: 'pending',
@@ -550,18 +574,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // Clean slate: rebuild the fresh seed in memory, clear local cache, and wipe the
   // user's cloud rows. Keeps language + session. The save effect re-persists the seed.
   const resetData = useCallback(() => {
-    const { items, capturedIds } = buildSeed(lang);
+    const { items, capturedIds } = buildSeed(lang, today);
     const byId: Record<string, Item> = {};
     for (const it of items) byId[it.id] = it;
     setItemsById(byId);
     setFeedIds(capturedIds);
     setDeletedIds(new Set());
+    setCompletions(new Set());
     setSummary(null);
     setPhase('idle');
     setLastPushedId(null);
     clearState(userId);
     if (userId) deleteAll(userId);
-  }, [lang, userId]);
+  }, [lang, today, userId]);
 
   const feed = useMemo(
     () => feedIds.map((id) => itemsById[id]).filter((i): i is Item => Boolean(i)),
@@ -570,7 +595,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<StoreValue>(
     () => ({
-      today: TODAY,
+      today,
       phase,
       summary,
       feed,

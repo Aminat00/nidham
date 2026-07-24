@@ -21,9 +21,9 @@ import { colors, FONT_MAP } from './src/theme/tokens';
 import { loadLang, saveLang } from './src/state/persistence';
 import { PrayerTimesProvider } from './src/data/PrayerTimesContext';
 import { AuthProvider, useAuth } from './src/state/auth';
+import { ClockProvider, useToday } from './src/state/clock';
 import { SettingsProvider } from './src/state/settings';
 import { ProfileScreen } from './src/screens/ProfileScreen';
-import { TODAY } from './src/data/demo';
 import type { Lang } from './src/i18n/strings';
 
 function AppInner() {
@@ -88,8 +88,9 @@ function Shell() {
  */
 function Gate() {
   const { user } = useAuth();
+  const today = useToday(); // prayer times follow the real day, and refetch when it rolls over
   return (
-    <PrayerTimesProvider date={TODAY}>
+    <PrayerTimesProvider date={today}>
       <StoreProvider key={user?.id ?? 'local'}>
         <Shell />
       </StoreProvider>
@@ -114,7 +115,9 @@ export default function App() {
       <I18nProvider initial={initialLang} onLangChange={saveLang}>
         <AuthProvider>
           <SettingsProvider>
-            <Gate />
+            <ClockProvider>
+              <Gate />
+            </ClockProvider>
           </SettingsProvider>
         </AuthProvider>
       </I18nProvider>

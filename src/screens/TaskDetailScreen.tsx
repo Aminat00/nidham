@@ -17,16 +17,15 @@ import { row, textStart, writingDirection } from '../theme/rtl';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../state/store';
 import { t as fmt, AREA_LABEL, WINDOW_WORD, type Lang } from '../i18n/strings';
-import { TODAY } from '../data/demo';
 import { addDays } from '../utils/dates';
 import { prayerName, type PrayerKey } from '../data/prayers';
 import type { Window } from '../types/item';
 
 type DayMode = 'today' | 'tomorrow' | 'pick';
 
-function modeFor(date: string): DayMode {
-  if (date === TODAY) return 'today';
-  if (date === addDays(TODAY, 1)) return 'tomorrow';
+function modeFor(date: string, today: string): DayMode {
+  if (date === today) return 'today';
+  if (date === addDays(today, 1)) return 'tomorrow';
   return 'pick';
 }
 
@@ -38,20 +37,20 @@ function windowLabel(w: Window, lang: Lang): string {
 
 export function TaskDetailScreen({ taskId, onClose }: { taskId: string; onClose: () => void }) {
   const { strings, lang, isRTL } = useI18n();
-  const { getItem, scheduleItem, unschedule, deleteItem, toggleDone, renameItem } = useStore();
+  const { getItem, scheduleItem, unschedule, deleteItem, toggleDone, renameItem, today } = useStore();
   const item = getItem(taskId);
 
   const [draftTitle, setDraftTitle] = useState(item?.title ?? '');
-  const [selectedDate, setSelectedDate] = useState(item?.day ?? TODAY);
-  const [dayMode, setDayMode] = useState<DayMode>(modeFor(item?.day ?? TODAY));
+  const [selectedDate, setSelectedDate] = useState(item?.day ?? today);
+  const [dayMode, setDayMode] = useState<DayMode>(modeFor(item?.day ?? today, today));
   const [selectedWindow, setSelectedWindow] = useState<Window>(item?.window ?? 'anytime');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [exactOn, setExactOn] = useState(Boolean(item?.time));
   const [selectedTime, setSelectedTime] = useState(item?.time ?? '');
 
   const selectMode = (mode: DayMode) => {
-    if (mode === 'today') setSelectedDate(TODAY);
-    else if (mode === 'tomorrow') setSelectedDate(addDays(TODAY, 1));
+    if (mode === 'today') setSelectedDate(today);
+    else if (mode === 'tomorrow') setSelectedDate(addDays(today, 1));
     setDayMode(mode);
   };
 

@@ -27,6 +27,13 @@ export interface PersistedState {
   feedIds: string[];
   /** Seed-owned ids the user deleted — kept out of the rebuilt seed on reload. */
   deletedIds?: string[];
+  /**
+   * Completion log for the RECURRING day-flow (prayers, tesbihat, wird), as
+   * `"<itemId>|<YYYY-MM-DD>"`. Daily worship is not a one-off task: a bare `status`
+   * boolean meant yesterday's ticks rendered done every morning forever. Keyed by day,
+   * it is also the history that streaks and muhāsaba will need.
+   */
+  completions?: string[];
 }
 
 export async function loadState(userId?: string | null): Promise<PersistedState | null> {

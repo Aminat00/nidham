@@ -18,7 +18,6 @@ import { useStore } from '../state/store';
 import { t as fmt, digits, WEEKDAYS, WINDOW_WORD } from '../i18n/strings';
 import { weekdayIndex } from '../utils/dates';
 import { prayerName, type PrayerKey } from '../data/prayers';
-import { TODAY } from '../data/demo';
 import type { Item, Window } from '../types/item';
 
 const PRAYER_WINDOWS = new Set<Window>(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']);
@@ -42,6 +41,7 @@ export function ProjectDetailScreen({
     toggleDone,
     scheduleToday,
     deleteProject,
+    today,
   } = useStore();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [pickerFor, setPickerFor] = useState<string | null>(null);
@@ -120,7 +120,7 @@ export function ProjectDetailScreen({
                   {steps.map((s) => {
                     const done = s.status === 'done';
                     const isCurrent = current?.id === s.id && !done;
-                    const scheduledToday = s.day === TODAY;
+                    const scheduledToday = s.day === today;
                     return (
                       <Pressable key={s.id} style={[styles.stepCard, isCurrent && styles.stepCardCurrent]} onPress={() => onOpenTask(s.id)} accessibilityRole="button">
                         <View style={[styles.stepTop, { flexDirection: row(isRTL) }]}>

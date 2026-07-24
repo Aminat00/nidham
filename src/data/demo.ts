@@ -10,7 +10,7 @@ import type { PrayerTimes } from '../agent/contract';
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Local YYYY-MM-DD for a Date (no UTC shift). */
-function localDateISO(d: Date): string {
+export function localDateISO(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
@@ -19,7 +19,7 @@ function localDateISO(d: Date): string {
  * equals localDateISO(d) — so anything that slices the date off `now` gets the same "today"
  * the rest of the app uses, avoiding an off-by-one when local date ≠ UTC date.
  */
-function localISO(d: Date): string {
+export function localISO(d: Date): string {
   const off = -d.getTimezoneOffset(); // minutes east of UTC
   const sign = off >= 0 ? '+' : '-';
   const oh = pad(Math.floor(Math.abs(off) / 60));
