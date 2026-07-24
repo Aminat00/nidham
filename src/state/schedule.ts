@@ -82,6 +82,16 @@ export function captureTaskToItem(
 export const LOAD_CAP = 3;
 export const HORIZON_DAYS = 7;
 
+/**
+ * What actually consumes a day's capacity. The prayer-anchored day flow (prayers,
+ * their tesbihat, the ākhira wird) is the *frame* of the day, not work scheduled into
+ * it — counting those against LOAD_CAP made every day full on a fresh install, so
+ * nothing could ever be scheduled today. One definition, used by the store's busy map,
+ * the local scheduler and Today's load line.
+ */
+export const LOAD_CATEGORIES = new Set<Item['category']>(['task', 'errand', 'project', 'step']);
+export const isLoadBearing = (i: { category: Item['category'] }): boolean => LOAD_CATEGORIES.has(i.category);
+
 const WEEKDAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
 /** Resolve a spoken time hint to the nearest ISO day (today or later), or null if none found. */

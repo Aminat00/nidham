@@ -46,13 +46,13 @@ function notes(lang: Lang): Record<string, string> {
 
 /* ------------------------------------------------------------- item makers --- */
 
-function prayer(key: PrayerKey, sortTime: string, status: Item['status']): Item {
+function prayer(key: PrayerKey, sortTime: string): Item {
   const window = (key === 'tahajjud' ? 'fajr' : key === 'witr' ? 'isha' : key) as Item['window'];
-  return { id: `p_${key}`, title: key, category: 'prayer', day: TODAY, window, sortTime, urgency: 'today', energy: 'light', status, protected: true };
+  return { id: `p_${key}`, title: key, category: 'prayer', day: TODAY, window, sortTime, urgency: 'today', energy: 'light', status: 'pending', protected: true };
 }
 
-function tesbihat(key: PrayerKey, sortTime: string, status: Item['status']): Item {
-  return { id: `t_${key}`, title: `${key} tesbihat`, category: 'tesbihat', day: TODAY, window: key as Item['window'], sortTime, urgency: 'today', energy: 'light', parentId: `p_${key}`, status };
+function tesbihat(key: PrayerKey, sortTime: string): Item {
+  return { id: `t_${key}`, title: `${key} tesbihat`, category: 'tesbihat', day: TODAY, window: key as Item['window'], sortTime, urgency: 'today', energy: 'light', parentId: `p_${key}`, status: 'pending' };
 }
 
 interface TaskDef {
@@ -91,28 +91,29 @@ export function buildSeed(lang: Lang): { items: Item[]; capturedIds: string[] } 
   const N = notes(lang);
 
   const prayers: Item[] = [
-    prayer('tahajjud', NIGHT_TIMES.tahajjud, 'done'),
-    prayer('fajr', PRAYER_TIMES.fajr, 'done'),
-    prayer('dhuhr', PRAYER_TIMES.dhuhr, 'pending'),
-    prayer('asr', PRAYER_TIMES.asr, 'pending'),
-    prayer('maghrib', PRAYER_TIMES.maghrib, 'pending'),
-    prayer('isha', PRAYER_TIMES.isha, 'pending'),
-    prayer('witr', NIGHT_TIMES.witr, 'pending'),
+    prayer('tahajjud', NIGHT_TIMES.tahajjud),
+    prayer('fajr', PRAYER_TIMES.fajr),
+    prayer('dhuhr', PRAYER_TIMES.dhuhr),
+    prayer('asr', PRAYER_TIMES.asr),
+    prayer('maghrib', PRAYER_TIMES.maghrib),
+    prayer('isha', PRAYER_TIMES.isha),
+    prayer('witr', NIGHT_TIMES.witr),
   ];
 
-  // Tesbihat for the five daily prayers (fajr done, rest pending).
+  // Tesbihat for the five daily prayers. The seed never ships completion —
+  // a fresh day always starts untouched; what you finished lives in the completion log.
   const tesbihats: Item[] = [
-    tesbihat('fajr', '04:25', 'done'),
-    tesbihat('dhuhr', '13:05', 'pending'),
-    tesbihat('asr', '16:33', 'pending'),
-    tesbihat('maghrib', '19:17', 'pending'),
-    tesbihat('isha', '20:44', 'pending'),
+    tesbihat('fajr', '04:25'),
+    tesbihat('dhuhr', '13:05'),
+    tesbihat('asr', '16:33'),
+    tesbihat('maghrib', '19:17'),
+    tesbihat('isha', '20:44'),
   ];
 
   // Only the spiritual ākhira readings are seeded now — the worldly demo tasks
   // (email/thesis/groceries) were removed so Today starts clean.
   const taskDefs: TaskDef[] = [
-    { id: 'wird', cat: 'wird', window: 'fajr', sortTime: '04:45', status: 'done', energy: 'light' },
+    { id: 'wird', cat: 'wird', window: 'fajr', sortTime: '04:45', status: 'pending', energy: 'light' },
     // Qurʾān (1 juz) sits in the Fajr block right after the morning wird — Risale-i Nur is hidden for now.
     { id: 'quran', cat: 'wird', window: 'fajr', sortTime: '05:10', status: 'pending', energy: 'light' },
     { id: 'muhasaba', cat: 'wird', window: 'isha', sortTime: '21:00', status: 'pending', energy: 'light' },

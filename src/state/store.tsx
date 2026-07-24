@@ -27,7 +27,7 @@ import { loadState, saveState, clearState, PersistedState } from './persistence'
 import { usePrayerTimes } from '../data/PrayerTimesContext';
 import { useAuth } from './auth';
 import { fetchAll, saveAll, deleteAll, deleteItems } from '../data/itemsRepo';
-import { addMinutes, windowBaseTime, suggestCurrentWindow, scheduledFields, captureTaskToItem, type Times } from './schedule';
+import { addMinutes, windowBaseTime, suggestCurrentWindow, scheduledFields, captureTaskToItem, isLoadBearing, type Times } from './schedule';
 import type { CaptureTask } from '../agent/captureContract';
 
 /** Minimum "Nidham is scheduling…" duration — keeps the moment calm, never jumpy. */
@@ -422,8 +422,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return proj.steps.map((id) => itemsById[id]).filter((i): i is Item => Boolean(i));
   }, [itemsById]);
 
+  // The scheduler's busy map: only load-bearing work counts against a day's capacity.
+  // The prayer/tesbihat/wird day-flow frames the day, it doesn't fill it.
   const scheduledItems = useCallback((): Item[] =>
-    Object.values(itemsById).filter((i) => i.day && i.status !== 'done'),
+    Object.values(itemsById).filter((i) => i.day && i.status !== 'done' && isLoadBearing(i)),
   [itemsById]);
 
   const createProject = useCallback(

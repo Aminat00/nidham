@@ -15,7 +15,8 @@ import { amiri, colors, ff, fs, space } from '../theme/tokens';
 import { row, startSide, textStart, writingDirection } from '../theme/rtl';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../state/store';
-import { digits, t as fmt, WEEKDAYS } from '../i18n/strings';
+import { isLoadBearing } from '../state/schedule';
+import { digits, t as fmt, WEEKDAYS, UI } from '../i18n/strings';
 import type { Lang } from '../i18n/strings';
 import { USER_NAME, PRAYER_TIMES } from '../data/demo';
 import { usePrayerTimes } from '../data/PrayerTimesContext';
@@ -64,7 +65,7 @@ function activePrayerState(times: PrayerTimes): ActiveState {
 }
 import { prayerKeyFromId, prayerName, prayerScript, tesbihatCardLabel, tesbihatScript } from '../utils/labels';
 import { PrayerKey } from '../data/prayers';
-import { dayDiff } from '../utils/dates';
+import { dayDiff, weekdayIndex } from '../utils/dates';
 
 /* ------------------------------------------------------------------ pieces --- */
 
@@ -233,11 +234,17 @@ function AkhiraRow({ item }: { item: Item }) {
   );
 }
 
+/** The real deadline, computed — never a hardcoded weekday. */
 function deadlineLabel(item: Item, lang: Lang, today: string): string | null {
   if (!item.dueDate) return null;
   const diff = dayDiff(today, item.dueDate);
-  if (diff >= 10) return { en: '~2 wks', tr: '~2 hf', ar: '~أسبوعان' }[lang];
-  return { en: 'due Fri', tr: 'Cuma', ar: 'الجمعة' }[lang];
+  const s = UI[lang];
+  if (diff < 0) return s.overdue;
+  if (diff === 0) return s.today;
+  if (diff === 1) return s.tomorrow;
+  if (diff <= 6) return WEEKDAYS[lang][weekdayIndex(item.dueDate)];
+  if (diff <= 13) return { en: '~1 wk', tr: '~1 hf', ar: '~أسبوع' }[lang];
+  return { en: '~2 wks', tr: '~2 hf', ar: '~أسبوعان' }[lang];
 }
 
 /** Dunya task card — grouped rows with checkbox, energy dot, urgent/deadline. */
@@ -295,8 +302,8 @@ function useDunya() {
 /* ------------------------------------------------------------------ screen --- */
 
 const PLANNED = new Set<Item['category']>(['wird', 'task', 'errand', 'project', 'step']);
-/** Worldly work (excludes spiritual wird) — what the load numbers + cap are about. */
-const DUNYA = new Set<Item['category']>(['task', 'errand', 'project', 'step']);
+// Worldly work (excludes spiritual wird) — what the load numbers + cap are about.
+// Shared with the scheduler's busy map so "how full is this day" has ONE answer.
 /** Gentle daily ceiling on deep-focus tasks. Past it → a factual over-capacity mark. */
 const DEEP_CAP = 3;
 
@@ -349,7 +356,7 @@ export function TodayScreen({ onOpenProfile, onOpenTask }: { onOpenProfile: () =
   const doneCount = plannedTasks.filter((t) => t.status === 'done').length;
 
   // Real, computed day load — worldly tasks only, no sentiment.
-  const dunyaToday = plannedTasks.filter((t) => DUNYA.has(t.category));
+  const dunyaToday = plannedTasks.filter((t) => isLoadBearing(t));
   const openDunya = dunyaToday.filter((t) => t.status !== 'done');
   const deepPending = openDunya.filter((t) => t.energy === 'deep').length;
   const totalMin = openDunya.reduce((n, t) => n + estimateMin(t.note), 0);
