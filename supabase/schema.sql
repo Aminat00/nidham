@@ -45,6 +45,8 @@ create table if not exists public.items (
   status      text not null check (status in ('pending','now','done','pushed')),
   protected   boolean,
   note        text,
+  "time"      text,                                -- "HH:mm" exact pinned clock time
+  time_context text,                               -- quiet spoken context ("weekends or Wednesday")
   in_feed     boolean not null default false,      -- shows in the Capture "just captured" feed
   feed_order  int,                                 -- feed position (lower = newer/top)
   created_at  timestamptz not null default now(),

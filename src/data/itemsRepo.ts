@@ -7,81 +7,13 @@
 
 import type { Item } from '../types/item';
 import { supabase } from './supabase';
-
-interface Row {
-  user_id: string;
-  id: string;
-  title: string;
-  category: Item['category'];
-  day: string | null;
-  prayer_window: Item['window'];
-  sort_time: string;
-  urgency: Item['urgency'];
-  energy: Item['energy'];
-  area: Item['area'] | null;
-  sort_order: number | null;
-  due_date: string | null;
-  parent_id: string | null;
-  steps: string[] | null;
-  start_here: boolean | null;
-  status: Item['status'];
-  protected: boolean | null;
-  note: string | null;
-  in_feed: boolean;
-  feed_order: number | null;
-}
-
-function rowToItem(r: Row): Item {
-  return {
-    id: r.id,
-    title: r.title,
-    category: r.category,
-    day: r.day ?? undefined,
-    window: r.prayer_window,
-    sortTime: r.sort_time,
-    urgency: r.urgency,
-    energy: r.energy,
-    area: r.area ?? undefined,
-    order: r.sort_order ?? undefined,
-    dueDate: r.due_date,
-    parentId: r.parent_id,
-    steps: r.steps ?? undefined,
-    startHere: r.start_here ?? undefined,
-    status: r.status,
-    protected: r.protected ?? undefined,
-    note: r.note ?? undefined,
-  };
-}
-
-function itemToRow(item: Item, userId: string, feedIndex: number): Row {
-  return {
-    user_id: userId,
-    id: item.id,
-    title: item.title,
-    category: item.category,
-    day: item.day ?? null,
-    prayer_window: item.window,
-    sort_time: item.sortTime,
-    urgency: item.urgency,
-    energy: item.energy,
-    area: item.area ?? null,
-    sort_order: item.order ?? null,
-    due_date: item.dueDate ?? null,
-    parent_id: item.parentId ?? null,
-    steps: item.steps ?? null,
-    start_here: item.startHere ?? null,
-    status: item.status,
-    protected: item.protected ?? null,
-    note: item.note ?? null,
-    in_feed: feedIndex >= 0,
-    feed_order: feedIndex >= 0 ? feedIndex : null,
-  };
-}
+import { rowToItem, itemToRow, type Row } from './itemsMap';
 
 export interface RepoState {
   items: Item[];
   feedIds: string[];
 }
+
 
 /**
  * Result of a pull. Deliberately discriminated: "the cloud is empty" and "the request
@@ -102,7 +34,7 @@ export async function fetchAll(userId: string): Promise<FetchResult> {
   const feedIds = rows
     .filter((r) => r.in_feed)
     .sort((a, b) => (a.feed_order ?? 0) - (b.feed_order ?? 0))
-    .map((r) => r.id);
+    .map((r) => r.id as string);
   return { ok: true, state: { items, feedIds } };
 }
 
