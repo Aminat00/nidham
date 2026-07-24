@@ -94,6 +94,20 @@ export interface Strings {
   dayLabel: string;
   pickDate: string;
   setExactTime: string;
+  editTaskKicker: string;
+  whichDay: string;
+  prayerWindowSection: string;
+  pinExactTime: string;
+  reminderTime: string;
+  saveChanges: string;
+  energyDeep: string;
+  energyLight: string;
+  energyAdmin: string;
+  anytimeToday: string;
+  noFixedWindow: string;
+  exactOnSub: string;
+  exactOffSub: string;
+  windowHint: string;      // "Do it any time in this window"
   save: string;
   markDone: string;
   deleteTask: string;
@@ -175,6 +189,20 @@ export const UI: Record<Lang, Strings> = {
     dayLabel: 'Day',
     pickDate: 'Pick a date',
     setExactTime: 'Set exact time',
+    editTaskKicker: 'Edit task',
+    whichDay: 'Which day',
+    prayerWindowSection: 'Prayer window',
+    pinExactTime: 'Pin an exact time?',
+    reminderTime: 'Reminder time',
+    saveChanges: 'Save changes',
+    energyDeep: 'Deep focus',
+    energyLight: 'Light',
+    energyAdmin: 'Admin',
+    anytimeToday: 'Anytime today',
+    noFixedWindow: 'No fixed window — Nidham fits it in',
+    exactOnSub: 'A reminder will fire at this time',
+    exactOffSub: 'Off — Nidham picks a free slot',
+    windowHint: 'Do it any time in this window',
     save: 'Save',
     markDone: 'Mark done',
     deleteTask: 'Delete',
@@ -254,6 +282,20 @@ export const UI: Record<Lang, Strings> = {
     dayLabel: 'Gün',
     pickDate: 'Tarih seç',
     setExactTime: 'Kesin saat belirle',
+    editTaskKicker: 'Görevi düzenle',
+    whichDay: 'Hangi gün',
+    prayerWindowSection: 'Namaz vakti',
+    pinExactTime: 'Kesin saat sabitlensin mi?',
+    reminderTime: 'Hatırlatma saati',
+    saveChanges: 'Değişiklikleri kaydet',
+    energyDeep: 'Derin odak',
+    energyLight: 'Hafif',
+    energyAdmin: 'İdari',
+    anytimeToday: 'Bugün herhangi bir zaman',
+    noFixedWindow: 'Sabit vakit yok — Nidham yerleştirir',
+    exactOnSub: 'Bu saatte bir hatırlatma gelir',
+    exactOffSub: 'Kapalı — Nidham boş bir slot seçer',
+    windowHint: 'Bu vakit içinde istediğin zaman yap',
     save: 'Kaydet',
     markDone: 'Tamamlandı',
     deleteTask: 'Sil',
@@ -333,6 +375,20 @@ export const UI: Record<Lang, Strings> = {
     dayLabel: 'اليوم',
     pickDate: 'اختر تاريخًا',
     setExactTime: 'حدّد وقتًا دقيقًا',
+    editTaskKicker: 'تعديل المهمة',
+    whichDay: 'أي يوم',
+    prayerWindowSection: 'وقت الصلاة',
+    pinExactTime: 'تثبيت وقت دقيق؟',
+    reminderTime: 'وقت التذكير',
+    saveChanges: 'حفظ التغييرات',
+    energyDeep: 'تركيز عميق',
+    energyLight: 'خفيف',
+    energyAdmin: 'إداري',
+    anytimeToday: 'في أي وقت اليوم',
+    noFixedWindow: 'لا وقت ثابت — يرتّبه نِظام',
+    exactOnSub: 'سيصلك تذكير في هذا الوقت',
+    exactOffSub: 'مغلق — يختار نِظام وقتاً فارغاً',
+    windowHint: 'افعلها في أي وقت ضمن هذه النافذة',
     save: 'حفظ',
     markDone: 'تمّ',
     deleteTask: 'حذف',
