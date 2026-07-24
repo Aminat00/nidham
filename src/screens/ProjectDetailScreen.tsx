@@ -11,6 +11,7 @@ import { Modal, ScrollView, StyleSheet, Text, View, Pressable } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WindowPicker } from '../components/WindowPicker';
 import { CheckIcon, ChevronDownIcon } from '../components/Icons';
+import { BackButton } from '../components/BackButton';
 import { colors, ff, fs, radius, space } from '../theme/tokens';
 import { row, textStart, writingDirection } from '../theme/rtl';
 import { useI18n } from '../i18n/I18nContext';
@@ -92,9 +93,7 @@ export function ProjectDetailScreen({
   return (
     <SafeAreaView style={styles.screen}>
       <View style={[styles.top, { flexDirection: row(isRTL) }]}>
-        <Pressable onPress={onClose} hitSlop={10} style={styles.close} accessibilityRole="button" accessibilityLabel="Close">
-          <Text style={styles.closeText}>✕</Text>
-        </Pressable>
+        <BackButton onPress={onClose} />
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -189,9 +188,7 @@ export function ProjectDetailScreen({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cream, paddingHorizontal: space.screen },
-  top: { alignItems: 'center', justifyContent: 'flex-end', paddingTop: 8 },
-  close: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-  closeText: { fontSize: fs(15), fontFamily: ff('600'), color: colors.muted },
+  top: { alignItems: 'center', justifyContent: 'flex-start', paddingTop: 8 },
   content: { paddingTop: 12, paddingBottom: 40, gap: 16 },
   head: { gap: 4 },
   kicker: { fontSize: fs(10), fontFamily: ff('600'), color: colors.muted2, letterSpacing: 1.2 },

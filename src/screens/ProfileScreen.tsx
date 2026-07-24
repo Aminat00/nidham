@@ -15,6 +15,7 @@ import { useAuth } from '../state/auth';
 import { useSettings } from '../state/settings';
 import { useStore } from '../state/store';
 import { LanguageToggle } from '../components/LanguageToggle';
+import { BackButton } from '../components/BackButton';
 import { Dropdown } from '../components/Dropdown';
 import { CALC_METHODS } from '../data/prayerTimes';
 import type { Lang } from '../i18n/strings';
@@ -111,11 +112,7 @@ export function ProfileScreen({ onClose, gate = false }: { onClose?: () => void;
   return (
     <SafeAreaView style={styles.screen}>
       <View style={[styles.top, { flexDirection: row(isRTL), justifyContent: gate ? 'flex-end' : 'space-between' }]}>
-        {!gate && (
-          <Pressable onPress={onClose} hitSlop={10} style={styles.close} accessibilityRole="button" accessibilityLabel={t.close}>
-            <Text style={styles.closeText}>✕</Text>
-          </Pressable>
-        )}
+        {!gate && <BackButton onPress={() => onClose?.()} label={t.close} />}
         <LanguageToggle />
       </View>
 
@@ -187,8 +184,6 @@ export function ProfileScreen({ onClose, gate = false }: { onClose?: () => void;
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cream, paddingHorizontal: space.screen },
   top: { alignItems: 'center', justifyContent: 'space-between', paddingTop: 8 },
-  close: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-  closeText: { fontSize: fs(15), fontFamily: ff('600'), color: colors.muted },
   body: { paddingTop: 28, gap: 6, paddingBottom: 40 },
   brand: { alignItems: 'baseline', gap: 9, marginBottom: 18 },
   brandName: { fontSize: fs(24), fontFamily: ff('800'), color: colors.ink, letterSpacing: -0.5 },

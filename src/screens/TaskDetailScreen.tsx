@@ -9,6 +9,7 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronDownIcon, CheckIcon, FolderIcon } from '../components/Icons';
+import { BackButton } from '../components/BackButton';
 import { amiri, colors, ff, fs, radius, space } from '../theme/tokens';
 import { row, textStart, writingDirection } from '../theme/rtl';
 import { useI18n } from '../i18n/I18nContext';
@@ -108,9 +109,7 @@ export function TaskDetailScreen({ taskId, onClose }: { taskId: string; onClose:
   return (
     <SafeAreaView style={styles.screen}>
       <View style={[styles.top, { flexDirection: row(isRTL) }]}>
-        <Pressable onPress={onClose} hitSlop={10} style={styles.close} accessibilityRole="button" accessibilityLabel="Close">
-          <Text style={styles.closeText}>✕</Text>
-        </Pressable>
+        <BackButton onPress={onClose} />
         <Text style={styles.kicker}>{strings.editTaskKicker.toUpperCase()}</Text>
       </View>
 
@@ -257,8 +256,6 @@ export function TaskDetailScreen({ taskId, onClose }: { taskId: string; onClose:
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cream, paddingHorizontal: space.screen },
   top: { alignItems: 'center', gap: 12, paddingTop: 8 },
-  close: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-  closeText: { fontSize: fs(15), fontFamily: ff('600'), color: colors.muted },
   kicker: { fontSize: fs(12), fontFamily: ff('600'), color: colors.muted2, letterSpacing: 1.4 },
   content: { paddingTop: 14, paddingBottom: 44, gap: 14 },
 

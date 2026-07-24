@@ -4,6 +4,7 @@
  */
 
 import React from 'react';
+import type { StyleProp, ViewStyle } from 'react-native';
 import Svg, { Path, Circle, Rect, Line } from 'react-native-svg';
 import { colors } from '../theme/tokens';
 
@@ -11,6 +12,7 @@ interface IconProps {
   size?: number;
   color?: string;
   strokeWidth?: number;
+  style?: StyleProp<ViewStyle>;
 }
 
 /** Today nav — sun (centered, 8 even rays). */
@@ -76,6 +78,13 @@ export const CalendarIcon = ({ size = 13, color = colors.green, strokeWidth = 1.
 export const ChevronDownIcon = ({ size = 16, color = colors.muted, strokeWidth = 1.8 }: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
     <Path d="M4 6l4 4 4-4" />
+  </Svg>
+);
+
+/** Chevron left — the standard back glyph. Flip horizontally for RTL. */
+export const ChevronLeftIcon = ({ size = 20, color = colors.ink, strokeWidth = 2, style }: IconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 22 22" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" style={style}>
+    <Path d="M13.5 5 7.5 11l6 6" />
   </Svg>
 );
 
