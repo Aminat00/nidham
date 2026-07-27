@@ -119,6 +119,15 @@ export interface Strings {
   unscheduleLabel: string;
   prevDay: string;
   nextDay: string;
+  calGregorian: string;
+  calHijri: string;
+  calThisWeekend: string;
+  calNextWeek: string;
+  calInTwoWeeks: string;
+  yesterday: string;
+  inDaysTmpl: string;   // "in {n} days"
+  daysAgoTmpl: string;  // "{n} days ago"
+  ahSuffix: string;     // Hijri-year suffix, e.g. " AH"
 }
 
 export const UI: Record<Lang, Strings> = {
@@ -214,6 +223,15 @@ export const UI: Record<Lang, Strings> = {
     unscheduleLabel: 'Unschedule',
     prevDay: 'Previous day',
     nextDay: 'Next day',
+    calGregorian: 'Gregorian',
+    calHijri: 'Hijri',
+    calThisWeekend: 'This weekend',
+    calNextWeek: 'Next week',
+    calInTwoWeeks: 'In 2 weeks',
+    yesterday: 'Yesterday',
+    inDaysTmpl: 'in {n} days',
+    daysAgoTmpl: '{n} days ago',
+    ahSuffix: ' AH',
   },
   tr: {
     capTitle: 'Yakala',
@@ -307,6 +325,15 @@ export const UI: Record<Lang, Strings> = {
     unscheduleLabel: 'Programdan çıkar',
     prevDay: 'Önceki gün',
     nextDay: 'Sonraki gün',
+    calGregorian: 'Miladi',
+    calHijri: 'Hicri',
+    calThisWeekend: 'Bu hafta sonu',
+    calNextWeek: 'Gelecek hafta',
+    calInTwoWeeks: '2 hafta sonra',
+    yesterday: 'Dün',
+    inDaysTmpl: '{n} gün sonra',
+    daysAgoTmpl: '{n} gün önce',
+    ahSuffix: ' H',
   },
   ar: {
     capTitle: 'التقاط',
@@ -400,6 +427,15 @@ export const UI: Record<Lang, Strings> = {
     unscheduleLabel: 'إلغاء الجدولة',
     prevDay: 'اليوم السابق',
     nextDay: 'اليوم التالي',
+    calGregorian: 'ميلادي',
+    calHijri: 'هجري',
+    calThisWeekend: 'نهاية الأسبوع',
+    calNextWeek: 'الأسبوع القادم',
+    calInTwoWeeks: 'بعد أسبوعين',
+    yesterday: 'أمس',
+    inDaysTmpl: 'بعد {n} يومًا',
+    daysAgoTmpl: 'قبل {n} يومًا',
+    ahSuffix: ' هـ',
   },
 };
 

@@ -10,6 +10,7 @@ import { ScrollView, StyleSheet, Text, TextInput, View, Pressable } from 'react-
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronDownIcon, CheckIcon, FolderIcon } from '../components/Icons';
 import { BackButton } from '../components/BackButton';
+import { MonthCalendar } from '../components/MonthCalendar';
 import { amiri, colors, ff, fs, radius, space } from '../theme/tokens';
 import { row, textStart, writingDirection } from '../theme/rtl';
 import { useI18n } from '../i18n/I18nContext';
@@ -157,11 +158,7 @@ export function TaskDetailScreen({ taskId, onClose }: { taskId: string; onClose:
             {chip(strings.pickDate, dayMode === 'pick', () => selectMode('pick'))}
           </View>
           {dayMode === 'pick' ? (
-            <View style={[styles.stepperRow, { flexDirection: row(isRTL) }]}>
-              <Pressable onPress={() => setSelectedDate((d) => addDays(d, -1))} style={styles.stepBtn} accessibilityLabel={strings.prevDay}><Text style={styles.stepBtnText}>−1</Text></Pressable>
-              <Text style={styles.stepperDate}>{selectedDate}</Text>
-              <Pressable onPress={() => setSelectedDate((d) => addDays(d, 1))} style={styles.stepBtn} accessibilityLabel={strings.nextDay}><Text style={styles.stepBtnText}>+1</Text></Pressable>
-            </View>
+            <MonthCalendar value={selectedDate} onChange={setSelectedDate} today={today} />
           ) : null}
 
           {/* PRAYER WINDOW */}
@@ -279,10 +276,6 @@ const styles = StyleSheet.create({
   dayChipOn: { backgroundColor: colors.green, borderColor: colors.green },
   dayChipText: { fontSize: fs(13), fontFamily: ff('700'), color: colors.ink },
   dayChipTextOn: { color: colors.white },
-  stepperRow: { alignItems: 'center', gap: 12 },
-  stepBtn: { borderRadius: radius.inner, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: colors.white },
-  stepBtnText: { fontSize: fs(12.5), fontFamily: ff('700'), color: colors.green },
-  stepperDate: { flex: 1, textAlign: 'center', fontSize: fs(14), fontFamily: ff('600'), color: colors.ink },
 
   selRow: { alignItems: 'center', gap: 12, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 16 },
   selDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.green, borderWidth: 3, borderColor: colors.tint },
