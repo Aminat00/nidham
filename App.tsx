@@ -14,6 +14,7 @@ import { StoreProvider } from './src/state/store';
 import { CaptureScreen } from './src/screens/CaptureScreen';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { TasksScreen } from './src/screens/TasksScreen';
+import { IbadahScreen } from './src/screens/IbadahScreen';
 import { ProjectDetailScreen } from './src/screens/ProjectDetailScreen';
 import { TaskDetailScreen } from './src/screens/TaskDetailScreen';
 import { TabBar, ScreenName } from './src/components/TabBar';
@@ -42,6 +43,8 @@ function AppInner() {
       <View style={[styles.body, { paddingTop: insets.top }]}>
         {screen === 'today' ? (
           <TodayScreen onOpenProfile={openProfile} onOpenTask={openTask} />
+        ) : screen === 'ibadah' ? (
+          <IbadahScreen />
         ) : screen === 'tasks' ? (
           <TasksScreen onOpenProfile={openProfile} onOpenProject={openProject} onOpenTask={openTask} />
         ) : (

@@ -54,6 +54,7 @@ export interface Strings {
   navToday: string;
   navCapture: string;
   navTasks: string;
+  navIbadah: string;
   // Tasks backlog
   tasksTitle: string;
   tasksIntro: string;
@@ -165,6 +166,7 @@ export const UI: Record<Lang, Strings> = {
     navToday: 'Today',
     navCapture: 'Capture',
     navTasks: 'Tasks',
+    navIbadah: 'Ibadah',
     tasksTitle: 'Tasks',
     tasksIntro: 'Everything you captured — parked by area until you’re ready.',
     projectsSection: 'Projects',
@@ -267,6 +269,7 @@ export const UI: Record<Lang, Strings> = {
     navToday: 'Bugün',
     navCapture: 'Yakala',
     navTasks: 'Görevler',
+    navIbadah: 'İbadet',
     tasksTitle: 'Görevler',
     tasksIntro: 'Yakaladığın her şey — hazır olana dek alanına göre bekliyor.',
     projectsSection: 'Projeler',
@@ -369,6 +372,7 @@ export const UI: Record<Lang, Strings> = {
     navToday: 'اليوم',
     navCapture: 'التقاط',
     navTasks: 'المهام',
+    navIbadah: 'عبادة',
     tasksTitle: 'المهام',
     tasksIntro: 'كل ما التقطته — مُرتّب حسب المجال حتى تكون مستعدًّا.',
     projectsSection: 'المشاريع',

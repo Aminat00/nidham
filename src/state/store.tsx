@@ -30,6 +30,7 @@ import { useAuth } from './auth';
 import { fetchAll, saveAll, deleteAll, deleteItems } from '../data/itemsRepo';
 import { addMinutes, windowBaseTime, suggestCurrentWindow, scheduledFields, captureTaskToItem, isLoadBearing, type Times } from './schedule';
 import type { CaptureTask } from '../agent/captureContract';
+import { SEED_CURSORS, advance, type CursorKey, type CursorPos, type AwradKey, type ReadingEntry } from '../data/ibadah';
 
 /** Minimum "Nidham is scheduling…" duration — keeps the moment calm, never jumpy. */
 const MIN_THINKING_MS = 1500;
@@ -105,6 +106,24 @@ interface StoreValue {
   subtasksOf: (projectId: string) => Item[];
   /** Every scheduled (has a `day`), not-done item — the scheduler's busy map. */
   scheduledItems: () => Item[];
+
+  /* ---- Ibadah tracker ---- */
+  /** Current reading position per cursor. */
+  ibadahCursors: Record<CursorKey, CursorPos>;
+  /** Dated reading log, newest first. */
+  readingLog: ReadingEntry[];
+  /** Log where you stopped in a reading (advances the cursor, marks it done today). */
+  logReading: (key: CursorKey, toPage: number) => void;
+  /** Toggle a binary daily wird done/undone for today. */
+  toggleWird: (key: AwradKey) => void;
+  /** Is this binary wird done today? */
+  isWirdDone: (key: AwradKey) => boolean;
+  /** Was this binary wird done on a given date (for history)? */
+  wirdDoneOn: (key: AwradKey, date: string) => boolean;
+  /** Was this reading logged today? */
+  isCursorLoggedToday: (key: CursorKey) => boolean;
+  /** Consecutive-day streak for an ibadah key (`ib_<key>`). */
+  streakOf: (key: string) => number;
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -132,6 +151,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [pullAttempt, setPullAttempt] = useState(0);
   // Dated completion log for the recurring day-flow: "<itemId>|<YYYY-MM-DD>".
   const [completions, setCompletions] = useState<Set<string>>(new Set());
+  // Ibadah tracker: reading positions per cursor + the dated reading log.
+  const [ibadahCursors, setIbadahCursors] = useState<Record<CursorKey, CursorPos>>(SEED_CURSORS);
+  const [readingLog, setReadingLog] = useState<ReadingEntry[]>([]);
 
   const phaseRef = useRef<Phase>('idle');
   phaseRef.current = phase;
@@ -148,6 +170,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const pullRetryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const completionsRef = useRef<Set<string>>(new Set());
   completionsRef.current = completions;
+  const ibadahCursorsRef = useRef(ibadahCursors);
+  ibadahCursorsRef.current = ibadahCursors;
   const timesRef = useRef<Times>(PRAYER_TIMES);
   timesRef.current = live?.times ?? PRAYER_TIMES;
 
@@ -180,6 +204,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         for (const id of deleted) delete byId[id]; // keep deleted seed items gone
         setDeletedIds(deleted);
         setFeedIds(persisted.feedIds);
+        if (persisted.ibadahCursors) setIbadahCursors({ ...SEED_CURSORS, ...persisted.ibadahCursors });
+        if (persisted.readingLog) setReadingLog(persisted.readingLog);
       } else {
         setFeedIds(capturedIds);
       }
@@ -280,7 +306,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (SEED_IDS.has(it.id)) overrides[it.id] = { status: it.status, day: it.day };
       else captures.push(it);
     }
-    saveState({ overrides, captures, feedIds, deletedIds: [...deletedIds], completions: [...completions] }, userId);
+    saveState({ overrides, captures, feedIds, deletedIds: [...deletedIds], completions: [...completions], ibadahCursors, readingLog }, userId);
 
     if (userId && cloudPulledRef.current === userId) {
       if (cloudSaveTimer.current) clearTimeout(cloudSaveTimer.current);
@@ -288,7 +314,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         saveAll(userId, Object.values(itemsById).filter(isSynced), feedIds);
       }, 600);
     }
-  }, [itemsById, feedIds, deletedIds, completions, userId]);
+  }, [itemsById, feedIds, deletedIds, completions, ibadahCursors, readingLog, userId]);
 
   const upsertItems = useCallback((incoming: Item[]) => {
     setItemsById((prev) => {
@@ -358,6 +384,34 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
     }
     setItemsById((prev) => (prev[id] ? { ...prev, [id]: { ...prev[id], status: nextStatus } } : prev));
+  }, [today]);
+
+  /* ---- Ibadah tracker ---- */
+  // Log where you stopped: advance the cursor, append/replace today's reading entry, and
+  // mark the reading done today (its dated completion key, so streaks + history work).
+  const logReading = useCallback((key: CursorKey, toPage: number) => {
+    const pos = ibadahCursorsRef.current[key];
+    if (!pos || toPage === pos.page) return;
+    const entry: ReadingEntry = { date: today, key, book: key === 'risale' ? pos.seg : undefined, from: pos.page, to: toPage };
+    setReadingLog((log) => [entry, ...log.filter((e) => !(e.date === today && e.key === key))]);
+    setIbadahCursors((prev) => ({ ...prev, [key]: advance(key, prev[key], toPage) }));
+    setCompletions((c) => { const n = new Set(c); n.add(`ib_${key}|${today}`); return n; });
+  }, [today]);
+
+  const toggleWird = useCallback((key: AwradKey) => {
+    const k = `ib_${key}|${today}`;
+    setCompletions((c) => { const n = new Set(c); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  }, [today]);
+
+  const isWirdDone = useCallback((key: AwradKey) => completionsRef.current.has(`ib_${key}|${today}`), [today]);
+  const wirdDoneOn = useCallback((key: AwradKey, date: string) => completionsRef.current.has(`ib_${key}|${date}`), []);
+  const isCursorLoggedToday = useCallback((key: CursorKey) => completionsRef.current.has(`ib_${key}|${today}`), [today]);
+  // Consecutive days up to today with this practice's completion key present.
+  const streakOf = useCallback((key: string) => {
+    let n = 0;
+    let d = today;
+    while (completionsRef.current.has(`ib_${key}|${d}`)) { n++; d = addDays(d, -1); }
+    return n;
   }, [today]);
 
   const pushToTomorrow = useCallback((id: string) => {
@@ -626,6 +680,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       scheduleToday,
       unschedule,
       resetData,
+      ibadahCursors,
+      readingLog,
+      logReading,
+      toggleWird,
+      isWirdDone,
+      wirdDoneOn,
+      isCursorLoggedToday,
+      streakOf,
     }),
     [
       phase,
@@ -658,6 +720,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       scheduleToday,
       unschedule,
       resetData,
+      ibadahCursors,
+      readingLog,
+      completions,
+      logReading,
+      toggleWird,
+      isWirdDone,
+      wirdDoneOn,
+      isCursorLoggedToday,
+      streakOf,
     ],
   );
 

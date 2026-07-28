@@ -113,6 +113,14 @@ export const CheckIcon = ({ size = 11, color = colors.white, strokeWidth = 2.3 }
   </Svg>
 );
 
+/** Ibadah nav — an open book (path from Nidham.dc.html bottom bar). */
+export const BookIcon = ({ size = 22, color = colors.muted2, strokeWidth = 1.7 }: IconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 22 22" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M3 5.2h5.2A2.8 2.8 0 0 1 11 8v10a2.4 2.4 0 0 0-2.4-1.7H3z" />
+    <Path d="M19 5.2h-5.2A2.8 2.8 0 0 0 11 8v10a2.4 2.4 0 0 1 2.4-1.7H19z" />
+  </Svg>
+);
+
 /** Folder — the project card's ring glyph (path from Nidham Project Card.dc.html). */
 export const FolderIcon = ({ size = 20, color = colors.green, strokeWidth = 1.7 }: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 21 21" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">

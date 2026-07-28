@@ -8,6 +8,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Item, Status } from '../types/item';
 import type { Lang } from '../i18n/strings';
+import type { CursorKey, CursorPos, ReadingEntry } from '../data/ibadah';
 
 const LANG_KEY = 'nidham.lang.v1';
 
@@ -34,6 +35,10 @@ export interface PersistedState {
    * it is also the history that streaks and muhāsaba will need.
    */
   completions?: string[];
+  /** Ibadah reading positions per cursor (Risale book+page, khatm/hizb/baqarah page). */
+  ibadahCursors?: Partial<Record<CursorKey, CursorPos>>;
+  /** Dated reading log — what was read each day (newest first). Local-only in Phase 1. */
+  readingLog?: ReadingEntry[];
 }
 
 export async function loadState(userId?: string | null): Promise<PersistedState | null> {

@@ -10,9 +10,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, ff, fs } from '../theme/tokens';
 import { row } from '../theme/rtl';
 import { useI18n } from '../i18n/I18nContext';
-import { SunIcon, ListIcon, PlusIcon } from './Icons';
+import { SunIcon, ListIcon, PlusIcon, BookIcon } from './Icons';
 
-export type ScreenName = 'today' | 'capture' | 'tasks';
+export type ScreenName = 'today' | 'capture' | 'tasks' | 'ibadah';
 
 function Tab({ label, active, icon, onPress }: { label: string; active: boolean; icon: (c: string) => React.ReactNode; onPress: () => void }) {
   const color = active ? colors.green : colors.muted2;
@@ -30,6 +30,7 @@ export function TabBar({ screen, onNavigate }: { screen: ScreenName; onNavigate:
   return (
     <View style={[styles.bar, { flexDirection: row(isRTL), paddingBottom: Math.max(insets.bottom, 10) }]}>
       <Tab label={strings.navToday} active={screen === 'today'} icon={(c) => <SunIcon color={c} />} onPress={() => onNavigate('today')} />
+      <Tab label={strings.navIbadah} active={screen === 'ibadah'} icon={(c) => <BookIcon color={c} />} onPress={() => onNavigate('ibadah')} />
 
       <Pressable
         style={styles.micWrap}
