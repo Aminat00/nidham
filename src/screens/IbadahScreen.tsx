@@ -6,7 +6,7 @@
  * Today owns "did I do it"; this screen owns progress + page-logging.
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { amiri, colors, ff, fs, radius, space } from '../theme/tokens';
@@ -15,7 +15,8 @@ import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../state/store';
 import { digits } from '../i18n/strings';
 import { ib, ibt } from '../i18n/ibadahStrings';
-import { CheckIcon } from '../components/Icons';
+import { CheckIcon, ChevronDownIcon } from '../components/Icons';
+import { ConsistencyCard } from '../components/ConsistencyCard';
 import {
   AWRAD_DEFS,
   CURSOR_DEFS,
@@ -40,7 +41,6 @@ const WIN_KEY: Partial<Record<Window, string>> = {
 const paceOf = (def: CursorDef): number =>
   def.cadence.kind === 'steady' ? def.cadence.perDay : def.cadence.kind === 'cycle' ? Math.ceil(def.total / def.cadence.periodDays) : 0;
 
-const noon = (isoDate: string) => new Date(`${isoDate}T12:00:00Z`);
 const locOf = (lang: Lang) => (lang === 'ar' ? 'ar-SA' : lang === 'tr' ? 'tr-TR' : 'en-US');
 
 /** The real current Hijri (Umm al-Qurā) date line, from the device clock. */
@@ -57,8 +57,8 @@ function hijriLine(lang: Lang): string {
 }
 
 export function IbadahScreen() {
-  const { lang, isRTL, strings } = useI18n();
-  const { ibadahCursors, readingLog, logReading, toggleWird, isWirdDone, wirdDoneOn, isCursorLoggedToday, streakOf, today } = useStore();
+  const { lang, isRTL } = useI18n();
+  const { ibadahCursors, logReading, toggleWird, isWirdDone, isCursorLoggedToday, streakOf } = useStore();
 
   // The input is "pages read today" (a count added to the position), never an absolute
   // page — so a small number can't rewind you. Pre-fills the day's suggested pace (0 once
@@ -73,22 +73,10 @@ export function IbadahScreen() {
   }, [ibadahCursors]);
 
   const bookName = (i: number) => (lang === 'ar' ? RISALE_BOOKS[i].ar : RISALE_BOOKS[i].name);
-  const arrow = lang === 'ar' ? ' ← ' : ' → ';
 
   const awradDone = AWRAD_DEFS.filter((a) => isWirdDone(a.key)).length;
   const cursorsDone = CURSOR_ORDER.filter((k) => isCursorLoggedToday(k)).length;
   const ibDone = awradDone + cursorsDone;
-
-  // history grouped by date, newest first (readingLog is prepended)
-  const history = useMemo(() => {
-    const order: string[] = [];
-    const byDate: Record<string, typeof readingLog> = {};
-    for (const e of readingLog) {
-      if (!byDate[e.date]) { byDate[e.date] = []; order.push(e.date); }
-      byDate[e.date].push(e);
-    }
-    return order.map((date) => ({ date, entries: byDate[date] }));
-  }, [readingLog]);
 
   const setCount = (k: CursorKey, n: number, remaining: number) => setCounts((c) => ({ ...c, [k]: Math.max(0, Math.min(remaining, n)) }));
 
@@ -196,10 +184,12 @@ export function IbadahScreen() {
                         );
                       })}
                     </View>
-                    <View style={[styles.corpusFoot, { flexDirection: row(isRTL) }]}>
-                      <Text style={styles.corpusLine}>{digits(corpusRead.toLocaleString('en-US'), lang)} / {digits(RISALE_TOTAL.toLocaleString('en-US'), lang)} {ib(lang, 'pp')}</Text>
-                      <Pressable onPress={() => setShowBooks((s) => !s)} hitSlop={6}><Text style={styles.booksToggle}>{ib(lang, showBooks ? 'hideBooks' : 'showBooks')}</Text></Pressable>
-                    </View>
+                    <Text style={[styles.corpusLine, { textAlign: textStart(isRTL) }]}>{digits(corpusRead.toLocaleString('en-US'), lang)} / {digits(RISALE_TOTAL.toLocaleString('en-US'), lang)} {ib(lang, 'pp')}</Text>
+                    <Pressable onPress={() => setShowBooks((s) => !s)} style={[styles.booksToggleRow, { flexDirection: row(isRTL) }]} accessibilityRole="button">
+                      <Text style={styles.booksToggle}>{ib(lang, showBooks ? 'hideBooks' : 'showBooks')}</Text>
+                      <Text style={styles.booksProgress}>{digits(pos.seg, lang)}/{digits(15, lang)} {ib(lang, 'booksDone')}</Text>
+                      <View style={showBooks ? styles.chevUp : undefined}><ChevronDownIcon size={11} color={colors.muted} /></View>
+                    </Pressable>
                     {showBooks ? (
                       <View style={styles.bookList}>
                         {RISALE_BOOKS.map((b, i) => {
@@ -270,50 +260,8 @@ export function IbadahScreen() {
           })}
         </View>
 
-        {/* log */}
-        <View style={[styles.sectionHead, { flexDirection: row(isRTL) }]}>
-          <Text style={styles.sectionTitle}>{ib(lang, 'history')}</Text>
-          <Text style={styles.sectionHint}>{ib(lang, 'historyHint')}</Text>
-        </View>
-        {history.length === 0 ? (
-          <Text style={styles.empty}>{ib(lang, 'historyEmpty')}</Text>
-        ) : (
-          <View style={styles.cards}>
-            {history.map(({ date, entries }) => {
-              const totalPp = entries.reduce((a, e) => a + (e.to - e.from), 0);
-              const isToday = date === today;
-              const dayLabel = isToday
-                ? `${strings.today} · ${hijriLine(lang).split('·')[1]?.trim() ?? ''}`
-                : new Intl.DateTimeFormat(locOf(lang), { weekday: 'short', day: 'numeric', month: 'short' }).format(noon(date));
-              const dayAwrad = AWRAD_DEFS.filter((a) => wirdDoneOn(a.key, date));
-              return (
-                <View key={date} style={styles.logCard}>
-                  <View style={[styles.logCardTop, { flexDirection: row(isRTL) }]}>
-                    <Text style={[styles.logDay, isToday && styles.logDayToday]}>{dayLabel}</Text>
-                    <Text style={styles.logTotal}>{digits(totalPp, lang)} {ib(lang, 'pp')}</Text>
-                  </View>
-                  <View style={styles.logEntries}>
-                    {entries.map((e, i) => (
-                      <View key={i} style={[styles.logEntry, { flexDirection: row(isRTL) }]}>
-                        <View style={styles.logDot} />
-                        <Text style={[styles.logName, { textAlign: textStart(isRTL) }]} numberOfLines={1}>{e.book !== undefined ? bookName(e.book) : ib(lang, e.key)}</Text>
-                        <Text style={styles.logRange}>{digits(e.from, lang)}{arrow}{digits(e.to, lang)}</Text>
-                        <Text style={styles.logPp}>+{digits(e.to - e.from, lang)}</Text>
-                      </View>
-                    ))}
-                  </View>
-                  {dayAwrad.length > 0 ? (
-                    <View style={[styles.logChips, { flexDirection: row(isRTL) }]}>
-                      {dayAwrad.map((a) => (
-                        <Text key={a.key} style={styles.logChip}>{ib(lang, `${a.key}Short`)}</Text>
-                      ))}
-                    </View>
-                  ) : null}
-                </View>
-              );
-            })}
-          </View>
-        )}
+        {/* consistency — heatmap / chain / bars + tap-a-day */}
+        <ConsistencyCard />
       </ScrollView>
     </View>
   );
@@ -365,9 +313,11 @@ const styles = StyleSheet.create({
   corpusPct: { fontSize: fs(11.5), fontFamily: ff('700'), color: colors.green },
   segBar: { height: 11, gap: 2 },
   seg: { height: '100%', borderRadius: 2, backgroundColor: colors.ringTrack, overflow: 'hidden' },
-  corpusFoot: { alignItems: 'center', justifyContent: 'space-between' },
   corpusLine: { fontSize: fs(11), fontFamily: ff('500'), color: colors.muted },
-  booksToggle: { fontSize: fs(11), fontFamily: ff('700'), color: colors.green },
+  booksToggleRow: { alignItems: 'center', gap: 7 },
+  booksToggle: { flex: 1, fontSize: fs(11.5), fontFamily: ff('700'), color: colors.green },
+  booksProgress: { fontSize: fs(10.5), fontFamily: ff('600'), color: colors.muted2 },
+  chevUp: { transform: [{ rotate: '180deg' }] },
   bookList: { gap: 1 },
   bookRow: { alignItems: 'center', gap: 9, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.hairline2 },
   bookNum: { width: 17, fontSize: fs(10), fontFamily: ff('600'), color: colors.nodeUpGlyph },
@@ -401,19 +351,4 @@ const styles = StyleSheet.create({
   awradNameDone: { color: '#AAA396', textDecorationLine: 'line-through' },
   awradArabic: { fontFamily: amiri(), fontSize: fs(13), color: colors.faint },
   awradStreak: { fontSize: fs(10.5), fontFamily: ff('500'), color: colors.faint },
-
-  empty: { fontSize: fs(12.5), fontFamily: ff('500'), color: colors.muted2, paddingVertical: 6 },
-  logCard: { backgroundColor: colors.white, borderWidth: 1, borderColor: CARD_BORDER, borderRadius: 16, padding: 12, gap: 9 },
-  logCardTop: { alignItems: 'baseline', justifyContent: 'space-between' },
-  logDay: { fontSize: fs(12.5), fontFamily: ff('700'), color: colors.ink },
-  logDayToday: { color: colors.green },
-  logTotal: { fontSize: fs(10.5), fontFamily: ff('600'), color: colors.faint },
-  logEntries: { gap: 6 },
-  logEntry: { alignItems: 'center', gap: 9 },
-  logDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.green },
-  logName: { flex: 1, fontSize: fs(12), fontFamily: ff('600'), color: colors.ink },
-  logRange: { fontSize: fs(11), fontFamily: ff('600'), color: colors.muted },
-  logPp: { fontSize: fs(10), fontFamily: ff('700'), color: colors.green, backgroundColor: colors.tint, paddingVertical: 2, paddingHorizontal: 7, borderRadius: 8, overflow: 'hidden' },
-  logChips: { flexWrap: 'wrap', gap: 5, marginTop: 1, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.hairline2 },
-  logChip: { fontSize: fs(10), fontFamily: ff('600'), color: '#3E5B4E', backgroundColor: colors.tint, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 8, overflow: 'hidden' },
 });
