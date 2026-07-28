@@ -30,7 +30,7 @@ import { useAuth } from './auth';
 import { fetchAll, saveAll, deleteAll, deleteItems } from '../data/itemsRepo';
 import { addMinutes, windowBaseTime, suggestCurrentWindow, scheduledFields, captureTaskToItem, isLoadBearing, type Times } from './schedule';
 import type { CaptureTask } from '../agent/captureContract';
-import { SEED_CURSORS, advance, type CursorKey, type CursorPos, type AwradKey, type ReadingEntry } from '../data/ibadah';
+import { SEED_CURSORS, advance, segTotal, type CursorKey, type CursorPos, type AwradKey, type ReadingEntry } from '../data/ibadah';
 
 /** Minimum "Nidham is scheduling…" duration — keeps the moment calm, never jumpy. */
 const MIN_THINKING_MS = 1500;
@@ -172,6 +172,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   completionsRef.current = completions;
   const ibadahCursorsRef = useRef(ibadahCursors);
   ibadahCursorsRef.current = ibadahCursors;
+  const readingLogRef = useRef(readingLog);
+  readingLogRef.current = readingLog;
   const timesRef = useRef<Times>(PRAYER_TIMES);
   timesRef.current = live?.times ?? PRAYER_TIMES;
 
@@ -389,12 +391,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   /* ---- Ibadah tracker ---- */
   // Log where you stopped: advance the cursor, append/replace today's reading entry, and
   // mark the reading done today (its dated completion key, so streaks + history work).
-  const logReading = useCallback((key: CursorKey, toPage: number) => {
+  // Log a session as a page COUNT (how many pages read today), ADDED to the current
+  // position — never an absolute page, so a small number can't rewind you. Today's entry
+  // for this reading accumulates (its `from` stays where the day began).
+  const logReading = useCallback((key: CursorKey, pagesRead: number) => {
+    if (pagesRead <= 0) return;
     const pos = ibadahCursorsRef.current[key];
-    if (!pos || toPage === pos.page) return;
-    const entry: ReadingEntry = { date: today, key, book: key === 'risale' ? pos.seg : undefined, from: pos.page, to: toPage };
-    setReadingLog((log) => [entry, ...log.filter((e) => !(e.date === today && e.key === key))]);
-    setIbadahCursors((prev) => ({ ...prev, [key]: advance(key, prev[key], toPage) }));
+    if (!pos) return;
+    const to = Math.min(segTotal(key, pos), pos.page + pagesRead); // can't over-read a segment
+    if (to === pos.page) return; // already at the end
+    const book = key === 'risale' ? pos.seg : undefined;
+    const todays = readingLogRef.current.find((e) => e.date === today && e.key === key && e.book === book);
+    const entry: ReadingEntry = { date: today, key, book, from: todays ? todays.from : pos.page, to };
+    setReadingLog((log) => [entry, ...log.filter((e) => !(e.date === today && e.key === key && e.book === book))]);
+    setIbadahCursors((prev) => ({ ...prev, [key]: advance(key, prev[key], to) }));
     setCompletions((c) => { const n = new Set(c); n.add(`ib_${key}|${today}`); return n; });
   }, [today]);
 

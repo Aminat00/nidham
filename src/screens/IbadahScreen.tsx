@@ -23,7 +23,6 @@ import {
   RISALE_BOOKS,
   RISALE_TOTAL,
   segTotal,
-  suggestedTarget,
   type CursorDef,
   type CursorKey,
 } from '../data/ibadah';
@@ -61,11 +60,16 @@ export function IbadahScreen() {
   const { lang, isRTL, strings } = useI18n();
   const { ibadahCursors, readingLog, logReading, toggleWird, isWirdDone, wirdDoneOn, isCursorLoggedToday, streakOf, today } = useStore();
 
-  const [drafts, setDrafts] = useState<Record<string, number>>(() => Object.fromEntries(CURSOR_ORDER.map((k) => [k, ibadahCursors[k].page])));
+  // The input is "pages read today" (a count added to the position), never an absolute
+  // page — so a small number can't rewind you. Pre-fills the day's suggested pace (0 once
+  // logged, or for an open-pace reading like Risale where you just type what you read).
+  const defaultCount = (k: CursorKey) => (isCursorLoggedToday(k) ? 0 : paceOf(CURSOR_DEFS[k]));
+  const [counts, setCounts] = useState<Record<string, number>>(() => Object.fromEntries(CURSOR_ORDER.map((k) => [k, defaultCount(k)])));
   const [showBooks, setShowBooks] = useState(false);
-  // A log advances a cursor's position → resync the drafts so the input follows.
+  // After a log (the position advances) reset the suggested counts.
   useEffect(() => {
-    setDrafts(Object.fromEntries(CURSOR_ORDER.map((k) => [k, ibadahCursors[k].page])));
+    setCounts(Object.fromEntries(CURSOR_ORDER.map((k) => [k, defaultCount(k)])));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ibadahCursors]);
 
   const bookName = (i: number) => (lang === 'ar' ? RISALE_BOOKS[i].ar : RISALE_BOOKS[i].name);
@@ -86,7 +90,7 @@ export function IbadahScreen() {
     return order.map((date) => ({ date, entries: byDate[date] }));
   }, [readingLog]);
 
-  const setDraft = (k: CursorKey, n: number, max: number) => setDrafts((d) => ({ ...d, [k]: Math.max(0, Math.min(max, n)) }));
+  const setCount = (k: CursorKey, n: number, remaining: number) => setCounts((c) => ({ ...c, [k]: Math.max(0, Math.min(remaining, n)) }));
 
   // circular "X/8 today" ring
   const R = 22;
@@ -129,10 +133,9 @@ export function IbadahScreen() {
             const total = segTotal(key, pos);
             const pct = Math.min(100, Math.round((pos.page / total) * 100));
             const logged = isCursorLoggedToday(key);
-            const draft = drafts[key] ?? pos.page;
-            const delta = draft - pos.page;
+            const remaining = total - pos.page;
+            const count = Math.min(remaining, counts[key] ?? 0);
             const pace = paceOf(def);
-            const target = suggestedTarget(key, pos);
 
             // human-readable spot + subline per cursor
             let spot = '';
@@ -219,24 +222,24 @@ export function IbadahScreen() {
                 {/* stepper + log */}
                 <View style={[styles.logRow, { flexDirection: row(isRTL) }]}>
                   <View style={[styles.stepper, { flexDirection: row(isRTL) }]}>
-                    <Pressable onPress={() => setDraft(key, draft - 1, total)} style={styles.stepBtn} hitSlop={4}><Text style={styles.stepSign}>−</Text></Pressable>
+                    <Pressable onPress={() => setCount(key, count - 1, remaining)} style={styles.stepBtn} hitSlop={4}><Text style={styles.stepSign}>−</Text></Pressable>
                     <TextInput
-                      value={String(draft)}
-                      onChangeText={(t) => setDraft(key, parseInt(t.replace(/[^0-9]/g, '') || '0', 10), total)}
+                      value={String(count)}
+                      onChangeText={(t) => setCount(key, parseInt(t.replace(/[^0-9]/g, '') || '0', 10), remaining)}
                       inputMode="numeric"
                       keyboardType="number-pad"
                       style={styles.stepInput}
                     />
-                    <Pressable onPress={() => setDraft(key, draft + 1, total)} style={styles.stepBtn} hitSlop={4}><Text style={styles.stepSign}>+</Text></Pressable>
+                    <Pressable onPress={() => setCount(key, count + 1, remaining)} style={styles.stepBtn} hitSlop={4}><Text style={styles.stepSign}>+</Text></Pressable>
                   </View>
-                  <Pressable onPress={() => logReading(key, draft)} style={[styles.logBtn, logged && delta === 0 ? styles.logBtnDone : styles.logBtnActive]}>
-                    {logged && delta === 0 ? <CheckIcon size={13} color={colors.green} /> : null}
-                    <Text style={[styles.logText, { color: logged && delta === 0 ? colors.green : colors.white }]}>
-                      {logged && delta === 0 ? ib(lang, 'loggedBtn') : delta > 0 ? `${ib(lang, 'logBtn')}  +${digits(delta, lang)}` : ib(lang, 'logBtn')}
+                  <Pressable onPress={() => logReading(key, count)} style={[styles.logBtn, logged && count === 0 ? styles.logBtnDone : styles.logBtnActive]} accessibilityRole="button">
+                    {logged && count === 0 ? <CheckIcon size={13} color={colors.green} /> : null}
+                    <Text style={[styles.logText, { color: logged && count === 0 ? colors.green : colors.white }]}>
+                      {logged && count === 0 ? ib(lang, 'loggedBtn') : count > 0 ? `${ib(lang, 'logBtn')}  +${digits(count, lang)}` : ib(lang, 'logBtn')}
                     </Text>
                   </Pressable>
                 </View>
-                <Text style={styles.targetLine}>{target === null ? ib(lang, 'openPace') : `${ib(lang, 'aim')} ${digits(target, lang)} · ${digits(pace, lang)} ${ib(lang, 'pp')}`}</Text>
+                <Text style={styles.targetLine}>{pace === 0 ? ib(lang, 'openPace') : ibt(lang, 'perDayAim', { n: digits(pace, lang) })}</Text>
               </View>
             );
           })}
