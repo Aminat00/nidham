@@ -4,7 +4,7 @@
 
 **Goal:** Make the three inputs the scheduling brain needs actually exist — per-item time estimates, clean life-areas, and the user's recurring commitment blocks — plus the two long-overdue debts (subtasks, agent short titles).
 
-**Architecture:** Everything stays one `Item`. We add two scalar fields (`estimateMin`, `estimateSource`) and one embedded array (`subtasks`), replace the `Area` enum with true life-domains, and introduce a standalone `Commitment` model with a pure free-minutes calculator. No scheduling logic is built here — Phase A only makes the fuel exist and testable.
+**Architecture:** Everything stays one `Item`. We add two scalar fields (`estimateMin`, `estimateSource`) and one embedded array (`subtasks`), replace the `Area` enum with the **nested circles of duty** (`kalb · ceset · hane · mahalle · maiset`, inner-first — spec §12), and introduce a standalone `Commitment` model with a pure free-minutes calculator. No scheduling logic is built here — Phase A only makes the fuel exist and testable.
 
 **Tech Stack:** TypeScript (strict), React Native / Expo SDK 54, Jest + ts-jest (pure-logic tests only, node env), Supabase Postgres (manual dated migrations).
 
@@ -15,7 +15,9 @@
 - `src/data/itemsMap.ts` `COLUMNS` is exhaustive via `satisfies Record<keyof Item, string>`. Adding an `Item` field **must** fail to compile until `COLUMNS` and the `Required<Item>` fixture in `src/data/itemsRepo.test.ts` are both updated. Use that guard; never bypass it.
 - Postgres migrations are dated `.sql` files in `supabase/`, run **manually by the user**. `supabase/schema.sql` is updated to match in the same commit.
 - Capture must NEVER be blocked by a classification prompt — agents assign, the user may override. (spec §7)
-- No fluffy/motivational copy anywhere — real computed data only.
+- No fluffy/motivational copy anywhere — real computed data only. The app records the **means** and never scores the user on **outcomes**; it never congratulates. (spec §12, Principle 2)
+- **No Risale terminology in the UI.** Internal keys may be `kalb`/`ceset`/…; every user-facing label is plain (Faith · Health · Home & Family · Community · Work). (spec §12, Principle 4)
+- `AREA_ORDER` is a **priority ladder**, inner circle first — never reorder it for display reasons. (spec §12, Principle 3)
 - Layout uses `gap` + flex; avoid hardcoded `mb`/`mt`/`pb`/`pt` where gap achieves the same.
 - Verify with `npx tsc --noEmit` and `npx jest` (72 tests currently pass — never finish a task red).
 - Preview verification: Expo web, launch config name `nidham-web`, port 8085.
@@ -472,32 +474,43 @@ git commit -m "Task detail: estimate override (marks the estimate user-set)"
 > ⚠️ **This is the risky task.** `supabase/schema.sql:39` has `area text check (area in ('chore','admin','personal','self-dev','spiritual','errand','project'))`. Until that CHECK constraint is dropped and recreated, Postgres will **reject every write** carrying a new area value. Do the SQL and the code in the SAME commit, and tell the user to run the migration BEFORE using the app again.
 
 **Interfaces:**
-- Produces: `Area = 'work' | 'health' | 'spiritual' | 'self-dev' | 'personal' | 'admin'`; `migrateArea(legacy: string): Area`.
+- Produces: `Area = 'kalb' | 'ceset' | 'hane' | 'mahalle' | 'maiset'`; `migrateArea(legacy: string): Area`.
+
+The areas are the **mütedâhil daireler** (nested circles of duty), ordered inner-first —
+see spec §12. Internal keys are the circle names; **UI labels are plain English**
+(Faith · Health · Home & Family · Community · Work) so nothing is gated behind Risale
+terminology. `maiset` (Work) is deliberately not called a circle.
 
 - [ ] **Step 1: Write the mapping test first**
 
 Create `src/data/areaMap.test.ts`:
 
 ```ts
-import { migrateArea } from './areaMap';
+import { migrateArea, AREA_ORDER } from './areaMap';
 
 describe('migrateArea', () => {
-  it('keeps areas that still exist', () => {
-    expect(migrateArea('admin')).toBe('admin');
-    expect(migrateArea('spiritual')).toBe('spiritual');
-    expect(migrateArea('self-dev')).toBe('self-dev');
-    expect(migrateArea('personal')).toBe('personal');
+  it('maps the old life-domains onto their circle', () => {
+    expect(migrateArea('spiritual')).toBe('kalb');
+    expect(migrateArea('self-dev')).toBe('kalb');   // learning dīn sits in the heart's circle
+    expect(migrateArea('personal')).toBe('hane');
+    expect(migrateArea('chore')).toBe('hane');
+    expect(migrateArea('admin')).toBe('hane');
+    expect(migrateArea('errand')).toBe('hane');     // errand survives as a CATEGORY
   });
 
-  it('folds structural buckets into real life-areas', () => {
-    expect(migrateArea('chore')).toBe('personal');   // household upkeep
-    expect(migrateArea('errand')).toBe('personal');  // errand survives as a CATEGORY
-    expect(migrateArea('project')).toBe('self-dev'); // projects get a real area
+  it('gives projects a real area instead of a structural bucket', () => {
+    expect(migrateArea('project')).toBe('maiset');
   });
 
-  it('defaults anything unknown', () => {
-    expect(migrateArea('nonsense')).toBe('personal');
-    expect(migrateArea(undefined)).toBe('personal');
+  it('defaults anything unknown to the household circle', () => {
+    expect(migrateArea('nonsense')).toBe('hane');
+    expect(migrateArea(undefined)).toBe('hane');
+  });
+});
+
+describe('AREA_ORDER', () => {
+  it('is the priority ladder — inner circle first, work last', () => {
+    expect(AREA_ORDER).toEqual(['kalb', 'ceset', 'hane', 'mahalle', 'maiset']);
   });
 });
 ```
@@ -513,17 +526,21 @@ In `src/types/item.ts`, replace the `Area` union entirely:
 
 ```ts
 /**
- * Life domain — a TRUE life-area, never a structural bucket. `errand` lives on `category`,
- * and a project carries the life-area it serves. This is the axis the balance engine
- * scores on and Muḥāsaba reports.
+ * Life domain — the *mütedâhil daireler*, the nested circles of duty: the smallest circle
+ * carries the greatest and most permanent duty, and the pull of the outer circles is what
+ * steals time from the inner. Declaration order IS the priority ladder (inner → outer).
+ * `maiset` (livelihood) is deliberately NOT one of the circles — work is not a *daire* in
+ * the sources; it is included because real hours go there, and it becomes worship through
+ * niyyah, not through a circle of its own. Never a structural bucket: `errand` lives on
+ * `category`, and every project carries the area it truly serves. UI labels are plain
+ * English (Faith · Health · Home & Family · Community · Work) — see spec §12.
  */
 export type Area =
-  | 'work'
-  | 'health'
-  | 'spiritual'
-  | 'self-dev'
-  | 'personal'
-  | 'admin';
+  | 'kalb'      // Faith
+  | 'ceset'     // Health
+  | 'hane'      // Home & Family
+  | 'mahalle'   // Community
+  | 'maiset';   // Work
 ```
 
 - [ ] **Step 4: Create the mapping module**
@@ -532,27 +549,37 @@ Create `src/data/areaMap.ts`:
 
 ```ts
 /**
- * Legacy → current `Area` mapping. The old enum mixed life-domains with structural
- * buckets (`errand`, `project`); this folds those into real areas. Used by BOTH the local
- * hydrate migration and the SQL backfill so they can never disagree.
+ * The nested circles of duty, and the legacy → current `Area` mapping.
+ *
+ * `AREA_ORDER` is a PRIORITY LADDER, not a display order: the innermost circle holds the
+ * greatest and most permanent duty, so it outranks the outer ones in the fill score. The
+ * old enum mixed life-domains with structural buckets (`errand`, `project`); this folds
+ * those onto real circles. Used by BOTH the local hydrate migration and the SQL backfill
+ * so the two can never disagree.
  */
 
 import type { Area } from '../types/item';
 
+/** Inner circle first — this order is the scheduler's priority ladder. */
+export const AREA_ORDER: Area[] = ['kalb', 'ceset', 'hane', 'mahalle', 'maiset'];
+
 const LEGACY: Record<string, Area> = {
-  work: 'work',
-  health: 'health',
-  spiritual: 'spiritual',
-  'self-dev': 'self-dev',
-  personal: 'personal',
-  admin: 'admin',
-  chore: 'personal',
-  errand: 'personal',
-  project: 'self-dev',
+  // already current
+  kalb: 'kalb', ceset: 'ceset', hane: 'hane', mahalle: 'mahalle', maiset: 'maiset',
+  // legacy life-domains
+  spiritual: 'kalb',
+  'self-dev': 'kalb',   // seeking knowledge of the dīn belongs to the heart's circle
+  health: 'ceset',
+  personal: 'hane',
+  chore: 'hane',
+  admin: 'hane',
+  errand: 'hane',       // `errand` survives as a CATEGORY, never as an area
+  work: 'maiset',
+  project: 'maiset',    // projects were a structural bucket; default them to livelihood
 };
 
 export function migrateArea(legacy?: string | null): Area {
-  return (legacy && LEGACY[legacy]) || 'personal';
+  return (legacy && LEGACY[legacy]) || 'hane';
 }
 ```
 
@@ -566,48 +593,61 @@ Expected: PASS (3 tests).
 Run: `npx tsc --noEmit`
 Expected: FAIL, listing each site that still uses a removed area. Fix each:
 
-1. `src/agent/triage.ts:31-37` — replace `AREA_RULES` with:
+1. `src/agent/triage.ts:31-37` — replace `AREA_RULES` with (ordered inner-circle first, so the more permanent duty wins an overlap):
 
 ```ts
 const AREA_RULES: Array<{ area: Area; re: RegExp }> = [
-  { area: 'spiritual', re: /\b(qur['’]?an|quran|wird|dhikr|zikr|risale|du['’]?a|dua|pray|prayer|salah|namaz|tafsir|sunnah|tahajjud|adhkar)\b/i },
-  { area: 'health', re: /\b(gym|workout|work out|exercise|run|running|walk|doctor|dentist|clinic|medicine|sleep|diet|meal prep)\b/i },
-  { area: 'work', re: /\b(client|meeting|deadline|report|presentation|invoice|standup|sprint|deploy|boss|colleague|contract|proposal)\b/i },
-  { area: 'self-dev', re: /\b(read|reading|study|studying|learn|learning|course|practice|practise|arabic|language|lesson|tutorial)\b/i },
-  { area: 'admin', re: /\b(email|e-mail|reply|bill|bills|pay|payment|renew|tax|taxes|bank|form|forms|appointment|insurance|passport|visa|document|register|registration)\b/i },
-  { area: 'personal', re: /\b(call|message|text|ring|mom|mum|dad|aunt|uncle|friend|family|birthday|visit|wife|husband|kids|brother|sister|cousin|groceries|grocery|pharmacy|clean|cleaning|laundry|dishes|cook|cooking|tidy)\b/i },
+  { area: 'kalb', re: /\b(qur['’]?an|quran|wird|dhikr|zikr|risale|du['’]?a|dua|pray|prayer|salah|namaz|tafsir|sunnah|tahajjud|adhkar|halaqa|hadith|islam|deen|din)\b/i },
+  { area: 'ceset', re: /\b(gym|workout|work out|exercise|run|running|walk|doctor|dentist|clinic|medicine|pharmacy|sleep|diet|meal prep|health)\b/i },
+  { area: 'mahalle', re: /\b(volunteer|charity|sadaqa|zakat|community|neighbou?r|masjid|mosque|ummah|donate|help out)\b/i },
+  { area: 'maiset', re: /\b(client|meeting|deadline|report|presentation|invoice|standup|sprint|deploy|boss|colleague|contract|proposal|salary|business|freelance)\b/i },
+  { area: 'hane', re: /\b(call|message|text|ring|mom|mum|dad|aunt|uncle|friend|family|birthday|visit|wife|husband|kids|brother|sister|cousin|groceries|grocery|clean|cleaning|laundry|dishes|cook|cooking|tidy|bill|bills|pay|rent|renew|tax|taxes|bank|form|forms|appointment|insurance|passport|visa|document)\b/i },
 ];
 ```
 
-and at line 47 replace the project special-case so a project gets a REAL area:
+and at line 47 replace the project special-case so a project gets a REAL area (default to the household circle, not a structural bucket):
 
 ```ts
-  const area: Area = AREA_RULES.find((r) => r.re.test(t))?.area ?? 'personal';
+  const area: Area = AREA_RULES.find((r) => r.re.test(t))?.area ?? 'hane';
 ```
 
-2. `src/agent/triage.test.ts` — update expectations: `'start a business'` → `'work'` is not guaranteed; assert on the ones the rules cover. Replace the `chore`/`errand`/`project` cases with:
+2. `src/agent/triage.test.ts` — the whole `area` describe block is now testing removed values. Replace its cases with:
 
 ```ts
-  it('classifies household work as personal', () => {
-    expect(area('buy groceries and pharmacy')).toBe('personal');
-    expect(area('do the laundry')).toBe('personal');
+  it('classifies worship and knowledge of the dīn as kalb', () => {
+    expect(area('read Qur’an and make dua')).toBe('kalb');
+    expect(area('read Risale after Fajr')).toBe('kalb');
   });
 
-  it('classifies health', () => {
-    expect(area('go to the gym')).toBe('health');
+  it('classifies the body', () => {
+    expect(area('go to the gym')).toBe('ceset');
+    expect(area('book a dentist appointment')).toBe('ceset');
   });
 
-  it('classifies work', () => {
-    expect(area('prepare the client report')).toBe('work');
+  it('classifies livelihood', () => {
+    expect(area('prepare the client report')).toBe('maiset');
+  });
+
+  it('classifies community service', () => {
+    expect(area('volunteer at the masjid')).toBe('mahalle');
+  });
+
+  it('classifies household and family, and defaults there', () => {
+    expect(area('buy groceries')).toBe('hane');
+    expect(area('call my aunt')).toBe('hane');
+    expect(area('do the thing')).toBe('hane');
   });
 ```
 
-Keep the existing spiritual / self-dev / admin / personal-fallback cases as they are.
+Also update the `'start a business'` expectation — it now asserts `kind`, not an area of `'project'`.
 
-3. `src/agent/captureSystemPrompt.ts:15` — update the enum line:
+3. `src/agent/captureSystemPrompt.ts:15` — update the enum line, and explain the circles so the agent files correctly:
 
 ```
-  "area": one of "work"|"health"|"spiritual"|"self-dev"|"personal"|"admin",
+  "area": one of "kalb"|"ceset"|"hane"|"mahalle"|"maiset" — the circle of duty this serves:
+    kalb = worship, Qur'an, Risale, knowledge of the deen; ceset = the body (health, food,
+    sleep, exercise); hane = household, family, home admin and finances; mahalle = service
+    beyond the home (community, masjid, ummah); maiset = livelihood and work.
 ```
 
 4. `src/agent/runCaptureAgent.ts:33` — the `'project' → 'personal'` hack is now dead, because `triage` already returns a real life-area. Replace line 33 with:
@@ -627,35 +667,35 @@ If `tri.kind` has no `'errand'` member, keep `category: 'task'` and leave errand
 5. `src/state/flattenProject.ts:27` — a project must carry a real area. Replace `area: 'project',` with:
 
 ```ts
-    area: plan.area ?? 'self-dev',
+    area: plan.area ?? 'maiset',
 ```
 
 and add the optional field to `ProjectPlan` in `src/agent/projectContract.ts`:
 
 ```ts
-  /** Life-area this goal serves. Falls back to 'self-dev'. */
+  /** The circle of duty this goal serves. Falls back to 'maiset'. */
   area?: Area;
 ```
 
 importing `Area` from `../types/item`.
 
-6. `src/state/store.tsx:481` — update the display order:
+6. `src/state/store.tsx:481` — delete the local `AREA_ORDER` array and import the shared priority ladder instead, so the display order and the scheduler's priority can never drift apart:
 
 ```ts
-    const AREA_ORDER: Area[] = ['work', 'health', 'spiritual', 'self-dev', 'personal', 'admin'];
+import { AREA_ORDER } from '../data/areaMap';
 ```
 
-7. `src/i18n/strings.ts` — replace `AREA_LABEL` wholesale:
+7. `src/i18n/strings.ts` — replace `AREA_LABEL` wholesale. **Plain words only — no Risale terminology reaches the UI** (spec §12, Principle 4):
 
 ```ts
 export const AREA_LABEL: Record<Lang, Record<import('../types/item').Area, string>> = {
-  en: { work: 'Work', health: 'Health', spiritual: 'Spiritual', 'self-dev': 'Self-dev', personal: 'Personal', admin: 'Admin' },
-  tr: { work: 'İş', health: 'Sağlık', spiritual: 'Manevi', 'self-dev': 'Gelişim', personal: 'Kişisel', admin: 'İdari' },
-  ar: { work: 'عمل', health: 'صحة', spiritual: 'روحاني', 'self-dev': 'تطوير الذات', personal: 'شخصي', admin: 'إداري' },
+  en: { kalb: 'Faith',   ceset: 'Health',  hane: 'Home & Family', mahalle: 'Community', maiset: 'Work' },
+  tr: { kalb: 'İman',    ceset: 'Sağlık',  hane: 'Ev ve Aile',    mahalle: 'Toplum',    maiset: 'Geçim' },
+  ar: { kalb: 'إيمان',   ceset: 'صحة',     hane: 'البيت والأهل',  mahalle: 'المجتمع',   maiset: 'المعيشة' },
 };
 ```
 
-8. `src/state/schedule.test.ts:54` — the fixture uses `area: 'errand'`; change to `area: 'personal'` and keep `category: 'errand'`.
+8. `src/state/schedule.test.ts:54` — the fixture uses `area: 'errand'`; change to `area: 'hane'` and keep `category: 'errand'`.
 
 - [ ] **Step 7: Migrate local data on hydrate**
 
@@ -672,26 +712,35 @@ and import `migrateArea` from `../data/areaMap`. This silently upgrades anything
 Create `supabase/migration-2026-07-28-area.sql`:
 
 ```sql
--- Phase A: `area` becomes TRUE life-domains only.
--- `errand` survives as a category; `project` items now carry the life-area they serve.
+-- Phase A: `area` becomes the nested circles of duty (mütedâhil daireler), inner → outer:
+--   kalb (Faith) · ceset (Health) · hane (Home & Family) · mahalle (Community) · maiset (Work)
+-- `errand` survives as a CATEGORY; `project` items now carry the area they truly serve.
 -- The old CHECK constraint MUST be dropped first or the UPDATE below is rejected.
+-- Mirrors src/data/areaMap.ts — keep the two in sync.
 alter table public.items drop constraint if exists items_area_check;
 
 update public.items set area = case area
-  when 'chore'   then 'personal'
-  when 'errand'  then 'personal'
-  when 'project' then 'self-dev'
-  else area
-end;
+  when 'spiritual' then 'kalb'
+  when 'self-dev'  then 'kalb'
+  when 'health'    then 'ceset'
+  when 'personal'  then 'hane'
+  when 'chore'     then 'hane'
+  when 'admin'     then 'hane'
+  when 'errand'    then 'hane'
+  when 'work'      then 'maiset'
+  when 'project'   then 'maiset'
+  else 'hane'
+end
+where area is not null;
 
 alter table public.items add constraint items_area_check
-  check (area in ('work','health','spiritual','self-dev','personal','admin'));
+  check (area in ('kalb','ceset','hane','mahalle','maiset'));
 ```
 
 In `supabase/schema.sql` line 39, replace the area line with:
 
 ```sql
-  area        text check (area in ('work','health','spiritual','self-dev','personal','admin')),
+  area        text check (area in ('kalb','ceset','hane','mahalle','maiset')),
 ```
 
 - [ ] **Step 9: Run typecheck + full suite**
@@ -707,7 +756,7 @@ Reload the preview and open Tasks. Confirm the backlog zone headers show the new
 
 ```bash
 git add src/types/item.ts src/data/areaMap.ts src/data/areaMap.test.ts src/agent src/state src/i18n/strings.ts supabase/
-git commit -m "Area: true life-domains only (work/health/spiritual/self-dev/personal/admin) + backfill"
+git commit -m "Area: the nested circles of duty (kalb/ceset/hane/mahalle/maiset) + backfill"
 ```
 
 > **USER ACTION (do this before opening the app signed-in):** run `supabase/migration-2026-07-28-area.sql`. Until then Postgres rejects writes with the new area values. Also paste the updated `captureSystemPrompt.ts` into the n8n Capture Agent system message.
@@ -752,8 +801,8 @@ const WEEKDAYS = [1, 2, 3, 4, 5];
 
 /** Sensible, fully skippable defaults — the brain degrades gracefully without them. */
 export const DEFAULT_COMMITMENTS: Commitment[] = [
-  { id: 'c_sleep', title: 'Sleep', area: 'health', days: [0, 1, 2, 3, 4, 5, 6], windows: ['isha'] },
-  { id: 'c_work', title: 'Work', area: 'work', days: WEEKDAYS, windows: ['dhuhr', 'asr'] },
+  { id: 'c_sleep', title: 'Sleep', area: 'ceset', days: [0, 1, 2, 3, 4, 5, 6], windows: ['isha'] },
+  { id: 'c_work', title: 'Work', area: 'maiset', days: WEEKDAYS, windows: ['dhuhr', 'asr'] },
 ];
 
 /** Commitments that apply on a given weekday and cover a given window. */
@@ -779,17 +828,17 @@ describe('freeMinutesFor', () => {
   });
 
   it('subtracts a whole-window commitment to zero', () => {
-    const work: Commitment[] = [{ id: 'w', title: 'Work', area: 'work', days: [3], windows: ['dhuhr'] }];
+    const work: Commitment[] = [{ id: 'w', title: 'Work', area: 'maiset', days: [3], windows: ['dhuhr'] }];
     expect(freeMinutesFor('dhuhr', 3, { times: TIMES, commitments: work, busyMin: 0 })).toBe(0);
   });
 
   it('subtracts only the stated minutes for a partial commitment', () => {
-    const cls: Commitment[] = [{ id: 'c', title: 'Class', area: 'work', days: [3], windows: ['dhuhr'], minutes: 60 }];
+    const cls: Commitment[] = [{ id: 'c', title: 'Class', area: 'maiset', days: [3], windows: ['dhuhr'], minutes: 60 }];
     expect(freeMinutesFor('dhuhr', 3, { times: TIMES, commitments: cls, busyMin: 0 })).toBe(165);
   });
 
   it('ignores commitments on other weekdays', () => {
-    const work: Commitment[] = [{ id: 'w', title: 'Work', area: 'work', days: [1], windows: ['dhuhr'] }];
+    const work: Commitment[] = [{ id: 'w', title: 'Work', area: 'maiset', days: [1], windows: ['dhuhr'] }];
     expect(freeMinutesFor('dhuhr', 3, { times: TIMES, commitments: work, busyMin: 0 })).toBe(225);
   });
 
@@ -926,7 +975,7 @@ In `src/i18n/strings.ts`, add to `Strings` and to all three language blocks:
 
 - [ ] **Step 4: Build the editor screen**
 
-Create `src/screens/CommitmentsScreen.tsx` — a list of the user's blocks, each row showing title, area chip, the weekdays it covers, and the windows it covers; tapping a weekday or window toggles it; a delete control per row; and an "add block" button that appends `{ id: 'c_' + Date.now(), title: '', area: 'personal', days: [1,2,3,4,5], windows: ['dhuhr'] }`. Follow `ProfileScreen`'s layout conventions (SafeAreaView, `BackButton`, `space.screen` padding, gap-based rows). Every mutation calls `setCommitments` with a new array.
+Create `src/screens/CommitmentsScreen.tsx` — a list of the user's blocks, each row showing title, area chip, the weekdays it covers, and the windows it covers; tapping a weekday or window toggles it; a delete control per row; and an "add block" button that appends `{ id: 'c_' + Date.now(), title: '', area: 'hane', days: [1,2,3,4,5], windows: ['dhuhr'] }`. Follow `ProfileScreen`'s layout conventions (SafeAreaView, `BackButton`, `space.screen` padding, gap-based rows). Every mutation calls `setCommitments` with a new array.
 
 - [ ] **Step 5: Reach it from Profile**
 

@@ -107,8 +107,9 @@ score = w1·deadline + w2·energyFit + w3·areaBalance + w4·priority
 - **deadline** — closer/overdue scores higher; overdue is a hard boost.
 - **energyFit** — window energy vs item energy. Early windows (Fajr/morning) favour
   `deep`; late/tired windows favour `admin`/`light`.
-- **areaBalance** — an `area` that has been starved over the trailing week scores higher.
-  This is the literal balance engine.
+- **areaBalance** — an `area` starved over the trailing week scores higher, **and inner
+  circles outrank outer ones** (§12, Principle 3). This is the literal balance engine, and
+  it deliberately inverts the usual productivity default of chasing the loudest thing.
 - **priority** — `startHere` steps and the current step of an active project outrank
   arbitrary backlog items.
 
@@ -225,11 +226,7 @@ Today  ·  Ibadah  ·  (+)  ·  Tasks  ·  Muḥāsaba
 
 ## 11. Open questions
 
-**1. The final `area` list — STILL OPEN.** The working list is work · health · spiritual ·
-self-dev · personal · admin. The user wants to explore reconstructing these life-domains
-around a **Risale-i Nur** framing rather than a generic productivity taxonomy. Until that
-is settled, the working list is what the code uses — it is an enum plus a mapping, so
-changing it later costs one migration, not a redesign.
+**1. The final `area` list — RESOLVED.** See §12.
 
 **2. Items spanning windows — RESOLVED: an item MAY span windows.**
 If a task isn't finished when its window ends, it **continues in a later window**. It is
@@ -250,3 +247,65 @@ ibadah, per goal, drawn from focus sessions and completions. On top of that, the
 **type a written reflection** for the day, stored with it. So: computed truth first, the
 user's own words second. Still no generated sentiment or motivational copy — the app
 reports and the user reflects.
+
+---
+
+## 12. Life-areas + the principles behind them
+
+The areas are grounded in the Risale-i Nur concept of **mütedâhil daireler** — nested
+circles of duty, where *the smallest circle holds the greatest and most permanent duty*
+and the pull of the larger circles distracts from the vital service in the smaller one
+([Meyve Risalesi, 4. Mesele](https://erisale.com/?bookId=11&locale=tr&pageNo=217)).
+
+**The areas — internal key, UI label, contents. Order = priority, inner circle first.**
+
+| key | UI label (all languages plain) | Holds |
+|---|---|---|
+| `kalb` | **Faith** | Qurʾān, Risale, dhikr, duʿā — the *vazife-i asliye* |
+| `ceset` | **Health** | body — food, sleep, exercise, treatment |
+| `hane` | **Home & Family** | household, family, finances, admin |
+| `mahalle` | **Community** | beyond the home — ummah, service, neighbours |
+| `maiset` | **Work** | livelihood, provision |
+
+`maiset` is deliberately **not** one of Nursi's circles — the sources never make work a
+*daire*. It is included because it is where real hours go, and its worship-status comes
+from niyyah plus keeping the farḍ, not from a circle of its own
+([source](https://sorularlarisale.com/namazini-kildiktan-sonra-cenab-i-rezzak-i-kerimin-matbaha-i-rahmetinden-tayinatini-aramak-baskalara-bar-olmamak-icin)).
+
+### Principle 1 — Niyyah is the unifier
+
+Everything done for the sake of Allah is ibadah. There is therefore **no "spiritual" area
+set against secular ones** — `Faith` is a domain of acts, not a sacred exception. Work is a
+**fiʿlî duʿā** for rizq; it becomes worship through intention plus keeping the farḍ. The app
+surfaces intention plainly (the niyyah line on Today: *"What am I doing today for?"*) and
+never sorts the user's life into sacred and profane.
+
+### Principle 2 — Means are yours, results are Allah's
+
+> *"Tertib-i mukaddematta tefviz tembelliktir; terettüb-ü neticede tevekküldür."*
+> ([source](https://sorularlarisale.com/tertib-i-mukaddematta-tefviz-tembelliktir-terettub-u-neticede-tevekkuldur-semere-i-sayine-ve-kismetine-riza-kanaattir))
+
+Arranging the means is the servant's duty; leaving *that* to Allah is laziness. Leaving the
+**result** to Allah is tawakkul. Therefore Nidham plans and records the **means** and never
+scores the user on outcomes. Consequences that bind the implementation:
+
+- A day where the user showed up but the outcome failed is a **kept** day. Streaks count
+  *doing*, never *achieving*.
+- The app **never congratulates** and never claims a result. It reports what was done.
+- This is the reason behind the existing no-fluff rule, not merely a matter of taste.
+
+### Principle 3 — Inner circle first
+
+`AREA_ORDER` is a **priority ladder**, not a display order. The fill score (§5) weights
+inner circles above outer ones, and Muḥāsaba can name the classic failure directly:
+hours spent in the outer circles, minutes in `Faith`.
+
+### Principle 4 — Plain language, depth on tap
+
+The theology is encoded in the **mechanics, never the vocabulary**. No Risale terminology
+appears in the UI — the area labels are five words any Muslim understands, and the teaching
+arrives through behaviour: Faith always listed first, imbalance stated as a bare number,
+outcomes never praised. **Ibadah** is kept as a tab name (pan-Islamic and universally
+understood); **Muḥāsaba** carries a plain subtitle on first sight. The Risale sources live
+in this spec and in code comments as the *origin* of the design. Optionally, an area may
+offer a tap-through naming its concept and source — opt-in, never in the path.
