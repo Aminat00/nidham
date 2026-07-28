@@ -11,7 +11,7 @@ import type { Window } from '../types/item';
 
 export type CursorKey = 'risale' | 'khatm' | 'hizb' | 'baqarah';
 /** Binary daily items — recited/done or not, tracked in the dated completion log. */
-export type AwradKey = 'fatiha' | 'yasin' | 'waqiah' | 'mulk' | 'dalail' | 'jawshan';
+export type AwradKey = 'fath' | 'yasin' | 'waqiah' | 'mulk' | 'dalail' | 'jawshan';
 
 /** Where a cursor currently is: a segment index (books, for Risale) + page within it. */
 export interface CursorPos {
@@ -80,7 +80,7 @@ export interface BinaryDef { key: AwradKey; ar: string; window: Window; winKey: 
 
 /** Daily Qurʾān — sūrahs recited each day. */
 export const QURAN_DEFS: BinaryDef[] = [
-  { key: 'fatiha', ar: 'الفاتحة', window: 'morning', winKey: 'winMorning' },
+  { key: 'fath', ar: 'الفتح', window: 'morning', winKey: 'winMorning' },
   { key: 'yasin', ar: 'يس', window: 'fajr', winKey: 'winFajr' },
   { key: 'waqiah', ar: 'الواقعة', window: 'asr', winKey: 'winAsr' },
   { key: 'mulk', ar: 'الملك', window: 'isha', winKey: 'winSleep' },
