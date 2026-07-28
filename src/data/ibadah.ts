@@ -80,10 +80,10 @@ export interface BinaryDef { key: AwradKey; ar: string; window: Window; winKey: 
 
 /** Daily Qurʾān — sūrahs recited each day. */
 export const QURAN_DEFS: BinaryDef[] = [
-  { key: 'fath', ar: 'الفتح', window: 'morning', winKey: 'winMorning' },
+  { key: 'fath', ar: 'الفتح', window: 'fajr', winKey: 'winFajr' },
   { key: 'yasin', ar: 'يس', window: 'fajr', winKey: 'winFajr' },
   { key: 'waqiah', ar: 'الواقعة', window: 'asr', winKey: 'winAsr' },
-  { key: 'mulk', ar: 'الملك', window: 'isha', winKey: 'winSleep' },
+  { key: 'mulk', ar: 'الملك', window: 'isha', winKey: 'winIsha' },
 ];
 
 /** Daily awrād — the non-Qurʾān devotions. */
