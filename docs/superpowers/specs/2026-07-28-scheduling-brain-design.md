@@ -113,7 +113,11 @@ score = w1·deadline + w2·energyFit + w3·areaBalance + w4·priority
   arbitrary backlog items.
 
 **Rules:**
-- An item only lands if `estimateMin` fits the remaining budget (or it is explicitly split).
+- `estimateMin` guides the fill but is **not a cap** — an item too big for the remaining
+  budget may still land, and simply **continues in a later window** (§11.2). Nothing is
+  auto-split into two items.
+- An unfinished item carries a **continuity boost** at the next re-flow, so the brain
+  resumes it before starting something new.
 - Never overfill: leaving slack is correct; a packed day is the failure mode.
 - **Every placement carries a one-line reason** ("deep work, freshest window", "due
   tomorrow", "Health starved 6 days"). Non-negotiable — an ADHD user must be able to trust,
@@ -131,7 +135,8 @@ A universal start/stop timer available on **any** item, including prayers and ib
 interface FocusSession { id: string; itemId: string; start: string; end?: string; minutes?: number }
 ```
 
-- Start/stop from the item; sessions accumulate into `actualMin` for that item.
+- Start/stop from the item; sessions **accumulate** into `actualMin` — summed across every
+  window and every day the item was worked in, since an item may span windows (§11.2).
 - **Learning:** on completion, record `(taskType, estimateMin, actualMin)`.
   **`taskType` = `(area, energy)`** — no new taxonomy needed (see §7). The brain keeps a
   rolling median ratio per bucket and scales future *agent* guesses by it. Buckets below a
@@ -175,9 +180,11 @@ Today  ·  Ibadah  ·  (+)  ·  Tasks  ·  Muḥāsaba
 - **Today** — the day the brain planned. Still the answer to "what now?"; gains the
   per-window plan with reasons + the focus timer.
 - **Tasks** — the one backlog (quick tasks and goals together, goals as trees).
-- **Muḥāsaba** — daily reflection + analytics: life-area balance, ibadah consistency, goal
-  progress, estimate accuracy. The app already ships an "Evening Muḥāsaba" wird; this is
-  its home, and the concept `persistence.ts` already anticipated.
+- **Muḥāsaba** — **where the time actually went** (real minutes per life-area, per ibadah,
+  per goal, from focus sessions) plus ibadah consistency, goal progress, estimate accuracy
+  — and an optional **written reflection** the user types for the day (§11.3). The app
+  already ships an "Evening Muḥāsaba" wird; this is its home, and the concept
+  `persistence.ts` already anticipated.
 - Symmetric 2 + 2 around the (+) falls out of this; symmetry was the nudge, not the reason.
 
 ---
@@ -216,9 +223,30 @@ Today  ·  Ibadah  ·  (+)  ·  Tasks  ·  Muḥāsaba
 
 ---
 
-## 11. Open questions (resolve before implementation)
+## 11. Open questions
 
-1. The final `area` list (proposed: work · health · spiritual · self-dev · family/personal · admin/chore).
-2. Whether an item may span two windows or must fit one (proposal: must fit; agent splits large steps).
-3. Whether Muḥāsaba's nightly reflection is a prompt/journal or purely computed readouts
-   (leaning: computed readouts + the existing 10-min wird, no sentiment copy).
+**1. The final `area` list — STILL OPEN.** The working list is work · health · spiritual ·
+self-dev · personal · admin. The user wants to explore reconstructing these life-domains
+around a **Risale-i Nur** framing rather than a generic productivity taxonomy. Until that
+is settled, the working list is what the code uses — it is an enum plus a mapping, so
+changing it later costs one migration, not a redesign.
+
+**2. Items spanning windows — RESOLVED: an item MAY span windows.**
+If a task isn't finished when its window ends, it **continues in a later window**. It is
+not split into two items and not force-fit into one budget. Consequences:
+
+- `estimateMin` is a *planning* figure, not a cap. The fill may place an item whose
+  estimate exceeds the remaining budget when it is the right next thing — the overflow
+  simply carries.
+- **Focus sessions accumulate.** Each start/stop appends a `FocusSession`; the item's
+  `actualMin` is the SUM across every window and every day it was worked in. The
+  estimate-vs-actual comparison (§6) uses that total, never a single session.
+- An unfinished item stays eligible at the next checkpoint re-flow (§4) and is scored
+  with a continuity boost so the brain resumes it rather than starting something new.
+
+**3. Muḥāsaba — RESOLVED: computed readouts + optional journaling.**
+The primary content is **where the time actually went** — real minutes per life-area, per
+ibadah, per goal, drawn from focus sessions and completions. On top of that, the user may
+**type a written reflection** for the day, stored with it. So: computed truth first, the
+user's own words second. Still no generated sentiment or motivational copy — the app
+reports and the user reflects.
