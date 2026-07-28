@@ -16,14 +16,14 @@ import { useStore } from '../state/store';
 import { ib, ibt } from '../i18n/ibadahStrings';
 import { digits, type Lang } from '../i18n/strings';
 import { addDays, weekdayIndex } from '../utils/dates';
-import { AWRAD_DEFS, RISALE_BOOKS, RISALE_TOTAL, type CursorKey, type ReadingEntry } from '../data/ibadah';
+import { AWRAD_DEFS, QURAN_DEFS, RISALE_BOOKS, RISALE_TOTAL, type BinaryDef, type CursorKey, type ReadingEntry } from '../data/ibadah';
 
 const WINDOW = 35;
 const GROUP_COLOR = { risale: colors.green, quran: '#6E947F', other: '#C7D6CD' } as const;
 type Group = keyof typeof GROUP_COLOR;
 const groupOf = (e: ReadingEntry): Group => (e.book !== undefined ? 'risale' : e.key === 'hizb' ? 'other' : 'quran');
 
-const heatColor = (v: number) => (v === 0 ? '#EFEBE1' : v <= 1 ? '#D3DED7' : v <= 3 ? '#A8C2B4' : v <= 5 ? '#6E947F' : v <= 7 ? '#43705C' : colors.green);
+const heatColor = (v: number) => (v === 0 ? '#EFEBE1' : v <= 3 ? '#D3DED7' : v <= 5 ? '#A8C2B4' : v <= 7 ? '#6E947F' : v <= 9 ? '#43705C' : colors.green);
 const locOf = (lang: Lang) => (lang === 'ar' ? 'ar-SA' : lang === 'tr' ? 'tr-TR' : 'en-US');
 const noon = (iso: string) => new Date(`${iso}T12:00:00Z`);
 const WEEKDAYS: Record<Lang, string[]> = {
@@ -35,8 +35,9 @@ const WEEKDAYS: Record<Lang, string[]> = {
 interface Day {
   date: string;
   entries: ReadingEntry[];
-  awrad: typeof AWRAD_DEFS;
-  v: number; // items done, 0–8
+  quranDone: BinaryDef[];
+  awrad: BinaryDef[];
+  v: number; // items done, 0–10
   kept: boolean;
   pp: number;
   risale: number;
@@ -58,9 +59,11 @@ export function ConsistencyCard() {
     const date = addDays(today, i - (WINDOW - 1));
     const entries = readingLog.filter((e) => e.date === date);
     const cursorKeys = new Set<CursorKey>(entries.map((e) => e.key));
+    const quranDone = QURAN_DEFS.filter((a) => wirdDoneOn(a.key, date));
     const awrad = AWRAD_DEFS.filter((a) => wirdDoneOn(a.key, date));
+    const v = cursorKeys.size + quranDone.length + awrad.length; // out of 10
     const grp = (g: Group) => entries.reduce((a, e) => a + (groupOf(e) === g ? e.to - e.from : 0), 0);
-    days.push({ date, entries, awrad, v: cursorKeys.size + awrad.length, kept: cursorKeys.size + awrad.length >= 1, pp: entries.reduce((a, e) => a + (e.to - e.from), 0), risale: grp('risale'), quran: grp('quran'), other: grp('other') });
+    days.push({ date, entries, quranDone, awrad, v, kept: v >= 1, pp: entries.reduce((a, e) => a + (e.to - e.from), 0), risale: grp('risale'), quran: grp('quran'), other: grp('other') });
   }
 
   let streak = 0;
@@ -196,7 +199,7 @@ export function ConsistencyCard() {
             <Text style={[styles.selLabel, selIsToday && styles.selLabelToday]}>{selLabel}</Text>
             <Text style={styles.selTotal}>{digits(sel.pp, lang)} {ib(lang, 'pp')}</Text>
           </View>
-          {sel.entries.length === 0 && sel.awrad.length === 0 ? (
+          {sel.entries.length === 0 && sel.quranDone.length === 0 && sel.awrad.length === 0 ? (
             <Text style={styles.selEmpty}>{ib(lang, 'nothingLogged')}</Text>
           ) : (
             <>
@@ -212,8 +215,15 @@ export function ConsistencyCard() {
                   ))}
                 </View>
               ) : null}
+              {sel.quranDone.length > 0 ? (
+                <View style={[styles.selChips, { flexDirection: row(isRTL) }]}>
+                  <Text style={styles.chipLabel}>{ib(lang, 'quranLabel')}</Text>
+                  {sel.quranDone.map((a) => (<Text key={a.key} style={styles.selChip}>{ib(lang, `${a.key}Short`)}</Text>))}
+                </View>
+              ) : null}
               {sel.awrad.length > 0 ? (
                 <View style={[styles.selChips, { flexDirection: row(isRTL) }]}>
+                  <Text style={styles.chipLabel}>{ib(lang, 'awradLabel')}</Text>
                   {sel.awrad.map((a) => (<Text key={a.key} style={styles.selChip}>{ib(lang, `${a.key}Short`)}</Text>))}
                 </View>
               ) : null}
@@ -280,6 +290,7 @@ const styles = StyleSheet.create({
   selName: { flex: 1, fontSize: fs(12), fontFamily: ff('600'), color: colors.ink },
   selRange: { fontSize: fs(11), fontFamily: ff('600'), color: colors.muted },
   selPp: { fontSize: fs(10), fontFamily: ff('700'), color: colors.green, backgroundColor: colors.tint, paddingVertical: 2, paddingHorizontal: 7, borderRadius: 8, overflow: 'hidden' },
-  selChips: { flexWrap: 'wrap', gap: 5 },
+  selChips: { alignItems: 'center', flexWrap: 'wrap', gap: 5 },
+  chipLabel: { fontSize: fs(9), fontFamily: ff('700'), letterSpacing: 0.5, color: colors.nodeUpGlyph, marginEnd: 2 },
   selChip: { fontSize: fs(10), fontFamily: ff('600'), color: '#3E5B4E', backgroundColor: colors.tint, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 8, overflow: 'hidden' },
 });

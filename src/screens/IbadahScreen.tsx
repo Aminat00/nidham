@@ -15,15 +15,17 @@ import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../state/store';
 import { digits } from '../i18n/strings';
 import { ib, ibt } from '../i18n/ibadahStrings';
-import { CheckIcon, ChevronDownIcon } from '../components/Icons';
+import { CheckIcon, ChevronDownIcon, BookIcon } from '../components/Icons';
 import { ConsistencyCard } from '../components/ConsistencyCard';
 import {
   AWRAD_DEFS,
+  QURAN_DEFS,
   CURSOR_DEFS,
   CURSOR_ORDER,
   RISALE_BOOKS,
   RISALE_TOTAL,
   segTotal,
+  type BinaryDef,
   type CursorDef,
   type CursorKey,
 } from '../data/ibadah';
@@ -74,9 +76,29 @@ export function IbadahScreen() {
 
   const bookName = (i: number) => (lang === 'ar' ? RISALE_BOOKS[i].ar : RISALE_BOOKS[i].name);
 
+  // One binary-wird row (shared by the Qurʾān + awrād sections): checkbox · name · streak · window.
+  const wirdRow = (a: BinaryDef, showBorder: boolean) => {
+    const done = isWirdDone(a.key);
+    const streak = streakOf(a.key);
+    return (
+      <View key={a.key} style={[styles.awradRow, { flexDirection: row(isRTL) }, showBorder && styles.awradBorder]}>
+        <Pressable onPress={() => toggleWird(a.key)} style={[styles.checkbox, done && styles.checkboxOn]} hitSlop={6}>{done ? <CheckIcon size={11} color={colors.white} /> : null}</Pressable>
+        <View style={styles.awradMid}>
+          <View style={[styles.awradNameRow, { flexDirection: row(isRTL) }]}>
+            <Text style={[styles.awradName, done && styles.awradNameDone]}>{ib(lang, a.key)}</Text>
+            <Text style={styles.awradArabic}>{a.ar}</Text>
+          </View>
+          <Text style={[styles.awradStreak, { textAlign: textStart(isRTL) }]}>{streak > 0 ? `${digits(streak, lang)} ${ib(lang, 'streak')}` : ib(lang, 'noStreak')}</Text>
+        </View>
+        <Text style={styles.winPill}>{ib(lang, a.winKey)}</Text>
+      </View>
+    );
+  };
+
+  const quranDone = QURAN_DEFS.filter((a) => isWirdDone(a.key)).length;
   const awradDone = AWRAD_DEFS.filter((a) => isWirdDone(a.key)).length;
   const cursorsDone = CURSOR_ORDER.filter((k) => isCursorLoggedToday(k)).length;
-  const ibDone = awradDone + cursorsDone;
+  const ibDone = quranDone + awradDone + cursorsDone; // out of 10
 
   const setCount = (k: CursorKey, n: number, remaining: number) => setCounts((c) => ({ ...c, [k]: Math.max(0, Math.min(remaining, n)) }));
 
@@ -99,10 +121,10 @@ export function IbadahScreen() {
           <View style={styles.ringWrap}>
             <Svg width={54} height={54}>
               <Circle cx={27} cy={27} r={R} stroke={colors.border} strokeWidth={4} fill="none" />
-              <Circle cx={27} cy={27} r={R} stroke={colors.green} strokeWidth={4} fill="none" strokeDasharray={C} strokeDashoffset={C * (1 - ibDone / 8)} strokeLinecap="round" transform="rotate(-90 27 27)" />
+              <Circle cx={27} cy={27} r={R} stroke={colors.green} strokeWidth={4} fill="none" strokeDasharray={C} strokeDashoffset={C * (1 - ibDone / 10)} strokeLinecap="round" transform="rotate(-90 27 27)" />
             </Svg>
             <View style={styles.ringInner}>
-              <Text style={styles.ringNum}>{digits(ibDone, lang)}/{digits(8, lang)}</Text>
+              <Text style={styles.ringNum}>{digits(ibDone, lang)}/{digits(10, lang)}</Text>
               <Text style={styles.ringWord}>{ib(lang, 'todayWord')}</Text>
             </View>
           </View>
@@ -185,7 +207,8 @@ export function IbadahScreen() {
                       })}
                     </View>
                     <Text style={[styles.corpusLine, { textAlign: textStart(isRTL) }]}>{digits(corpusRead.toLocaleString('en-US'), lang)} / {digits(RISALE_TOTAL.toLocaleString('en-US'), lang)} {ib(lang, 'pp')}</Text>
-                    <Pressable onPress={() => setShowBooks((s) => !s)} style={[styles.booksToggleRow, { flexDirection: row(isRTL) }]} accessibilityRole="button">
+                    <Pressable onPress={() => setShowBooks((s) => !s)} style={[styles.booksBox, { flexDirection: row(isRTL) }]} accessibilityRole="button">
+                      <BookIcon size={14} color={colors.green} />
                       <Text style={styles.booksToggle}>{ib(lang, showBooks ? 'hideBooks' : 'showBooks')}</Text>
                       <Text style={styles.booksProgress}>{digits(pos.seg, lang)}/{digits(15, lang)} {ib(lang, 'booksDone')}</Text>
                       <View style={showBooks ? styles.chevUp : undefined}><ChevronDownIcon size={11} color={colors.muted} /></View>
@@ -235,29 +258,22 @@ export function IbadahScreen() {
           })}
         </View>
 
+        {/* daily Qurʾān */}
+        <View style={[styles.sectionHead, { flexDirection: row(isRTL) }]}>
+          <Text style={styles.sectionTitle}>{ib(lang, 'quranTitle')}</Text>
+          <Text style={styles.sectionCount}>{digits(quranDone, lang)} / {digits(4, lang)}</Text>
+        </View>
+        <View style={styles.awradCard}>
+          {QURAN_DEFS.map((a, i) => wirdRow(a, i < QURAN_DEFS.length - 1))}
+        </View>
+
         {/* daily awrād */}
         <View style={[styles.sectionHead, { flexDirection: row(isRTL) }]}>
           <Text style={styles.sectionTitle}>{ib(lang, 'awradTitle')}</Text>
-          <Text style={styles.sectionCount}>{digits(awradDone, lang)} / {digits(4, lang)}</Text>
+          <Text style={styles.sectionCount}>{digits(awradDone, lang)} / {digits(2, lang)}</Text>
         </View>
         <View style={styles.awradCard}>
-          {AWRAD_DEFS.map((a, i) => {
-            const done = isWirdDone(a.key);
-            const streak = streakOf(a.key);
-            return (
-              <View key={a.key} style={[styles.awradRow, { flexDirection: row(isRTL) }, i < AWRAD_DEFS.length - 1 && styles.awradBorder]}>
-                <Pressable onPress={() => toggleWird(a.key)} style={[styles.checkbox, done && styles.checkboxOn]} hitSlop={6}>{done ? <CheckIcon size={11} color={colors.white} /> : null}</Pressable>
-                <View style={styles.awradMid}>
-                  <View style={[styles.awradNameRow, { flexDirection: row(isRTL) }]}>
-                    <Text style={[styles.awradName, done && styles.awradNameDone]}>{ib(lang, a.key)}</Text>
-                    <Text style={styles.awradArabic}>{a.ar}</Text>
-                  </View>
-                  <Text style={[styles.awradStreak, { textAlign: textStart(isRTL) }]}>{streak > 0 ? `${digits(streak, lang)} ${ib(lang, 'streak')}` : ib(lang, 'noStreak')}</Text>
-                </View>
-                <Text style={styles.winPill}>{ib(lang, WIN_KEY[a.window] ?? 'winFajr')}</Text>
-              </View>
-            );
-          })}
+          {AWRAD_DEFS.map((a, i) => wirdRow(a, i < AWRAD_DEFS.length - 1))}
         </View>
 
         {/* consistency — heatmap / chain / bars + tap-a-day */}
@@ -314,7 +330,7 @@ const styles = StyleSheet.create({
   segBar: { height: 11, gap: 2 },
   seg: { height: '100%', borderRadius: 2, backgroundColor: colors.ringTrack, overflow: 'hidden' },
   corpusLine: { fontSize: fs(11), fontFamily: ff('500'), color: colors.muted },
-  booksToggleRow: { alignItems: 'center', gap: 7 },
+  booksBox: { alignItems: 'center', gap: 8, height: 36, paddingHorizontal: 12, borderRadius: 12, backgroundColor: '#F7F4ED', borderWidth: 1, borderColor: '#E8E3D8' },
   booksToggle: { flex: 1, fontSize: fs(11.5), fontFamily: ff('700'), color: colors.green },
   booksProgress: { fontSize: fs(10.5), fontFamily: ff('600'), color: colors.muted2 },
   chevUp: { transform: [{ rotate: '180deg' }] },

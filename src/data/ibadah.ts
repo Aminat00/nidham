@@ -10,7 +10,8 @@
 import type { Window } from '../types/item';
 
 export type CursorKey = 'risale' | 'khatm' | 'hizb' | 'baqarah';
-export type AwradKey = 'mulk' | 'waqiah' | 'dalail' | 'jawshan';
+/** Binary daily items — recited/done or not, tracked in the dated completion log. */
+export type AwradKey = 'fatiha' | 'yasin' | 'waqiah' | 'mulk' | 'dalail' | 'jawshan';
 
 /** Where a cursor currently is: a segment index (books, for Risale) + page within it. */
 export interface CursorPos {
@@ -74,12 +75,25 @@ export const CURSOR_DEFS: Record<CursorKey, CursorDef> = {
 
 export const CURSOR_ORDER: CursorKey[] = ['risale', 'khatm', 'hizb', 'baqarah'];
 
-export const AWRAD_DEFS: { key: AwradKey; ar: string; window: Window }[] = [
-  { key: 'mulk', ar: 'الملك', window: 'maghrib' },
-  { key: 'waqiah', ar: 'الواقعة', window: 'maghrib' },
-  { key: 'dalail', ar: 'دلائل', window: 'asr' },
-  { key: 'jawshan', ar: 'جوشن', window: 'isha' },
+/** window = the real prayer-anchored slot (for future Today placement); winKey = the pill label. */
+export interface BinaryDef { key: AwradKey; ar: string; window: Window; winKey: string }
+
+/** Daily Qurʾān — sūrahs recited each day. */
+export const QURAN_DEFS: BinaryDef[] = [
+  { key: 'fatiha', ar: 'الفاتحة', window: 'morning', winKey: 'winMorning' },
+  { key: 'yasin', ar: 'يس', window: 'fajr', winKey: 'winFajr' },
+  { key: 'waqiah', ar: 'الواقعة', window: 'asr', winKey: 'winAsr' },
+  { key: 'mulk', ar: 'الملك', window: 'isha', winKey: 'winSleep' },
 ];
+
+/** Daily awrād — the non-Qurʾān devotions. */
+export const AWRAD_DEFS: BinaryDef[] = [
+  { key: 'dalail', ar: 'دلائل', window: 'asr', winKey: 'winAsr' },
+  { key: 'jawshan', ar: 'جوشن', window: 'isha', winKey: 'winIsha' },
+];
+
+/** All 6 binary items (Qurʾān + awrād) — for streak/heat intensity. */
+export const BINARY_DEFS: BinaryDef[] = [...QURAN_DEFS, ...AWRAD_DEFS];
 
 /** The user's real starting positions. Risale = Muhakemat (book 15 = index 14), page 120. */
 export const SEED_CURSORS: Record<CursorKey, CursorPos> = {
