@@ -80,4 +80,14 @@ describe('flattenProjectPlan — estimate/energy on subtasks', () => {
     expect(steps[1].note).toBe('~30m · call first');   // estimate leads so "~30m" still parses
     expect(steps[1].note).toContain('call first');     // …and the detail rides along
   });
+
+  it('parses each step estimate into minutes and marks it agent-set', () => {
+    const { items } = flattenProjectPlan(
+      { title: 'P', milestones: [{ title: 'M', steps: [{ title: 'S', estimate: '~2h' }] }] },
+      { idSeed: 'x' },
+    );
+    const step = items.find((i) => i.category === 'step');
+    expect(step?.estimateMin).toBe(120);
+    expect(step?.estimateSource).toBe('agent');
+  });
 });
