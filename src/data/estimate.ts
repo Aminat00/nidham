@@ -24,6 +24,19 @@ export function parseEstimate(text?: string | null): number | null {
   return Math.min(DAY_MIN, Math.round(total));
 }
 
+/**
+ * Validate a raw numeric estimate (e.g. straight off agent JSON, not yet trusted): reject
+ * non-finite or non-positive values — the caller should fall back to its own default — round
+ * to a whole minute, and clamp to DAY_MIN. Same contract as `parseEstimate`'s tail end, for
+ * a number instead of free text. The single place this rule is enforced; do not re-check
+ * range/positivity ad hoc elsewhere — call this instead so the rule can't drift or be skipped.
+ */
+export function sanitizeEstimateMin(min?: number | null): number | null {
+  if (min == null || !Number.isFinite(min)) return null;
+  const rounded = Math.round(min);
+  return rounded <= 0 ? null : Math.min(DAY_MIN, rounded);
+}
+
 /** Minutes → a short human label ("45m", "2h", "1h 30m"). */
 export function formatEstimate(min: number): string {
   if (min < 60) return `${min}m`;

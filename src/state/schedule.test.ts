@@ -75,6 +75,24 @@ describe('captureTaskToItem', () => {
   it('falls back to an energy-shaped default when the agent omits it', () => {
     const deep = captureTaskToItem({ ...task, energy: 'deep', estimateMin: undefined }, 'cap_1');
     expect(deep.estimateMin).toBe(60);
+    const admin = captureTaskToItem({ ...task, energy: 'admin', estimateMin: undefined }, 'cap_1');
+    expect(admin.estimateMin).toBe(15);
+    const light = captureTaskToItem({ ...task, energy: 'light', estimateMin: undefined }, 'cap_1');
+    expect(light.estimateMin).toBe(30);
+  });
+  it('falls back to the energy-shaped default when the agent estimate is malformed (0, negative, NaN)', () => {
+    expect(captureTaskToItem({ ...task, energy: 'light', estimateMin: 0 }, 'cap_1').estimateMin).toBe(30);
+    expect(captureTaskToItem({ ...task, energy: 'light', estimateMin: -10 }, 'cap_1').estimateMin).toBe(30);
+    expect(captureTaskToItem({ ...task, energy: 'light', estimateMin: NaN }, 'cap_1').estimateMin).toBe(30);
+  });
+  it('clamps an absurdly large agent estimate to a day (480) instead of falling back', () => {
+    const it3 = captureTaskToItem({ ...task, estimateMin: 9999 }, 'cap_1');
+    expect(it3.estimateMin).toBe(480);
+    expect(it3.estimateSource).toBe('agent');
+  });
+  it('rounds a fractional agent estimate to a whole minute', () => {
+    const it4 = captureTaskToItem({ ...task, estimateMin: 22.6 }, 'cap_1');
+    expect(it4.estimateMin).toBe(23);
   });
 });
 
