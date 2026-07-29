@@ -39,6 +39,8 @@ create table if not exists public.items (
   area        text check (area in ('chore','admin','personal','self-dev','spiritual','errand','project')),
   sort_order  int,                                 -- stable order for backlog milestones/steps
   due_date    date,
+  estimate_min  integer,
+  estimate_source text check (estimate_source in ('agent','user')),
   parent_id   text,
   steps       text[],                              -- ordered child step ids (projects)
   start_here  boolean,

@@ -19,6 +19,8 @@ const full: Required<Item> = {
   urgency: 'today',
   energy: 'light',
   dueDate: '2026-07-30',
+  estimateMin: 45,
+  estimateSource: 'agent',
   time: '15:00',
   timeContext: 'weekends or Wednesday',
   parentId: 'p_1',

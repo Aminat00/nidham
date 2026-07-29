@@ -23,6 +23,8 @@ export const COLUMNS = {
   urgency: 'urgency',
   energy: 'energy',
   dueDate: 'due_date',
+  estimateMin: 'estimate_min',
+  estimateSource: 'estimate_source',
   time: 'time',
   timeContext: 'time_context',
   parentId: 'parent_id',
