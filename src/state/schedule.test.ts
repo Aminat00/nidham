@@ -67,6 +67,15 @@ describe('captureTaskToItem', () => {
     expect(it.day).toBe('2026-07-22');
     expect(it.window).toBe('dhuhr');
   });
+  it('uses the agent estimate when present', () => {
+    const it2 = captureTaskToItem({ ...task, estimateMin: 25 }, 'cap_1');
+    expect(it2.estimateMin).toBe(25);
+    expect(it2.estimateSource).toBe('agent');
+  });
+  it('falls back to an energy-shaped default when the agent omits it', () => {
+    const deep = captureTaskToItem({ ...task, energy: 'deep', estimateMin: undefined }, 'cap_1');
+    expect(deep.estimateMin).toBe(60);
+  });
 });
 
 const NOW = '2026-07-21T09:00:00+03:00'; // 2026-07-21 is a Tuesday (real calendar)

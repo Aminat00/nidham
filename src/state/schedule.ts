@@ -73,6 +73,9 @@ export function captureTaskToItem(
     sortTime: '10:00',
     urgency: task.urgency,
     energy: task.energy,
+    // Fall back to an energy-shaped default so EVERY item has a usable estimate.
+    estimateMin: task.estimateMin ?? (task.energy === 'deep' ? 60 : task.energy === 'admin' ? 15 : 30),
+    estimateSource: 'agent',
     status: 'pending',
     ...(task.timeContext ? { timeContext: task.timeContext } : {}),
   };

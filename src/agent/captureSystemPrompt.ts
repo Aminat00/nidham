@@ -16,6 +16,8 @@ If it is a small task or errand, return:
   "category": "errand" for buy/order/pick-up/return/collect, otherwise "task",
   "urgency": "now"|"today"|"soon"|"someday" (default "soon"),
   "energy": "deep"|"light"|"admin" (default "light"),
+  "estimateMin": integer minutes you expect this to take (5-480). Guess from the wording —
+    a quick call is 10, an errand 30, a deep work block 90. Omit only if truly unguessable.
   "timeContext": <the time the user mentioned, copied verbatim, e.g. "weekends or Wednesday" — OMIT if none>,
   "scheduleToday": true ONLY if the user clearly said today/tonight, else false
 }}

@@ -54,6 +54,7 @@ function normalize(raw: unknown): CaptureResult | null {
           category: t.category === 'errand' ? 'errand' : 'task',
           urgency: (t.urgency as CaptureTask['urgency']) ?? 'soon',
           energy: (t.energy as CaptureTask['energy']) ?? 'light',
+          estimateMin: typeof t.estimateMin === 'number' ? t.estimateMin : undefined,
           ...(typeof t.timeContext === 'string' ? { timeContext: t.timeContext } : {}),
           scheduleToday: t.scheduleToday === true,
         } };
