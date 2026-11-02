@@ -12,3 +12,6 @@ docs/nidham-build-request.n8n.js
 docs/nidham-agents-multiagent.n8n.json
 docs/nidham-capture-agent.n8n.js
 docs/nidham-scheduler-agent.n8n.js
+
+# graphify knowledge-graph output (local map of the project, regenerated on demand)
+graphify-out/

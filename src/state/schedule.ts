@@ -59,6 +59,20 @@ export function scheduledFields(input: ScheduleInput, times: Times): Pick<Item, 
   return { day: input.date, window, time, sortTime, status: 'pending' };
 }
 
+/** Long-press "push to tomorrow": same task, one day later. Unscheduled items are left alone. */
+export function pushedToTomorrow(item: Item): Item {
+  return item.day ? { ...item, status: 'pushed', day: addDays(item.day, 1) } : item;
+}
+
+/**
+ * Whether an item belongs on a given day's Today list. The date alone decides: pushing
+ * already moved the item off today. Hiding `pushed` here too kept pushed tasks hidden on
+ * the day they were pushed to, and since nothing resets that status, they never came back.
+ */
+export function isOnDay(item: Item, day: string): boolean {
+  return item.day === day;
+}
+
 /** Build an Item from a parsed capture. Unscheduled by default; pass `schedule` to place it. */
 export function captureTaskToItem(
   task: CaptureTask,

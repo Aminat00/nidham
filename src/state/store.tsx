@@ -28,7 +28,7 @@ import { loadState, saveState, clearState, PersistedState } from './persistence'
 import { usePrayerTimes } from '../data/PrayerTimesContext';
 import { useAuth } from './auth';
 import { fetchAll, saveAll, deleteAll, deleteItems } from '../data/itemsRepo';
-import { addMinutes, windowBaseTime, suggestCurrentWindow, scheduledFields, captureTaskToItem, isLoadBearing, type Times } from './schedule';
+import { addMinutes, windowBaseTime, suggestCurrentWindow, scheduledFields, captureTaskToItem, isLoadBearing, pushedToTomorrow, isOnDay, type Times } from './schedule';
 import type { CaptureTask } from '../agent/captureContract';
 import { SEED_CURSORS, advance, segTotal, type CursorKey, type CursorPos, type AwradKey, type ReadingEntry } from '../data/ibadah';
 
@@ -430,7 +430,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!item || !item.day) return prev; // only scheduled items can be pushed
       return {
         ...prev,
-        [id]: { ...item, status: 'pushed', day: addDays(item.day, 1) },
+        [id]: pushedToTomorrow(item),
       };
     });
     setLastPushedId(id);
@@ -454,7 +454,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const itemsForDay = useCallback(
     (day: string) =>
       Object.values(itemsById)
-        .filter((i) => i.day === day && i.status !== 'pushed')
+        .filter((i) => isOnDay(i, day))
         .sort(bySortTime),
     [itemsById],
   );

@@ -1,4 +1,5 @@
-import { scheduledFields, captureTaskToItem, localSchedule, parseDayHint, parseExactTime, windowForTime, type Times } from './schedule';
+import { scheduledFields, captureTaskToItem, localSchedule, parseDayHint, parseExactTime, windowForTime, pushedToTomorrow, isOnDay, type Times } from './schedule';
+import type { Item } from '../types/item';
 import type { CaptureTask } from '../agent/captureContract';
 import type { SchedulableSubtask } from '../agent/scheduleContract';
 
@@ -153,5 +154,24 @@ describe('localSchedule — on-signal (loose)', () => {
     expect(d?.day).toBe('2026-07-22'); // next Wednesday
     expect(d?.time).toBe('15:00');     // 3pm
     expect(d?.window).toBe('dhuhr');   // 15:00 falls in the Dhuhr window
+  });
+});
+
+describe('push to tomorrow', () => {
+  const task: Item = {
+    id: 't1', title: 'Call the bank', category: 'task', day: '2026-10-19',
+    window: 'anytime', sortTime: '10:00', urgency: 'soon', energy: 'admin', status: 'pending',
+  };
+
+  it('takes the task off today', () => {
+    expect(isOnDay(pushedToTomorrow(task), '2026-10-19')).toBe(false);
+  });
+
+  it('brings the task back tomorrow', () => {
+    expect(isOnDay(pushedToTomorrow(task), '2026-10-20')).toBe(true);
+  });
+
+  it('rescues a task saved as pushed before the fix', () => {
+    expect(isOnDay({ ...task, status: 'pushed', day: '2026-10-15' }, '2026-10-15')).toBe(true);
   });
 });
