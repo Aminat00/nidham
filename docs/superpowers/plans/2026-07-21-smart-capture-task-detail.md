@@ -1,5 +1,7 @@
 # Smart Capture + Task Detail Implementation Plan
 
+> **Superseded (2026-11-02).** Kept for history. What's being built is tracked in [ROADMAP.md](../../../ROADMAP.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Route captures through an AI capture agent that files a clean, structured task (or opens the interview), preserve any spoken time as quiet context, and add a Task Detail screen for scheduling a task to a specific date + prayer window + optional exact time. Also bump native font sizes for on-device legibility.

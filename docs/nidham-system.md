@@ -1,5 +1,7 @@
 # Nidham — how the system works today
 
+> **Snapshot, written 2026-09-27.** Parts may be out of date. What's being built is tracked in [ROADMAP.md](../ROADMAP.md).
+
 **Written:** 2026-09-27 · **Branch read:** `phase-a-brain-fuel`
 **Purpose:** a plain-English map of what exists, so we can see what is missing.
 

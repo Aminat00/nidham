@@ -1,5 +1,7 @@
 # Phase A — Brain Fuel Implementation Plan
 
+> **Paused (2026-11-02) after Task 3.** Tasks 1–3 (minute estimates) are built. Tasks 4–9 are not being built now; see [ROADMAP.md](../../../ROADMAP.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Make the three inputs the scheduling brain needs actually exist — per-item time estimates, clean life-areas, and the user's recurring commitment blocks — plus the two long-overdue debts (subtasks, agent short titles).

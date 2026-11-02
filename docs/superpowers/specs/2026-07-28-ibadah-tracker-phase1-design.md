@@ -1,5 +1,7 @@
 # Nidham — Ibadah Tracker (Phase 1 design spec)
 
+> **Built (2026-11-02).** This is the Ibadah tab. What's being built is tracked in [ROADMAP.md](../../../ROADMAP.md); item 7 there reviews the tracking units and page counts.
+
 **Date:** 2026-07-28
 **Status:** Approved design → ready for implementation plan
 **Scope:** Phase 1 of the [ibadah + balance roadmap](2026-07-28-ibadah-balance-roadmap.md).

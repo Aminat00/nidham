@@ -1,5 +1,7 @@
 # Nidham — Project Agent & Tasks Backlog (design spec)
 
+> **Superseded (2026-11-02).** What's being built is tracked in [ROADMAP.md](../../../ROADMAP.md). Where this doc disagrees with the October design (`2026-10-01-nidham-system-design.md`), the October design wins.
+
 **Date:** 2026-07-21
 **Status:** Approved design → ready for implementation plan
 **Scope:** The MVP agentic centerpiece. One new "talking" capability (the Project

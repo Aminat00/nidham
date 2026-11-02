@@ -11,6 +11,8 @@ The approved spec, once decisions are made, goes to docs/superpowers/specs/.
 
 # Nidham architecture brief, revision 2: Ledger, Frame, Signals, Clerk
 
+> **Roadmap (2026-11-02).** This is the technical annex to the October design. What's being built is tracked in [ROADMAP.md](../../../ROADMAP.md). One change: the day now runs from Maghrib to the next Maghrib, not Fajr to Fajr.
+
 Revised 2026-09-30 against branch `phase-a-brain-fuel` (HEAD 8c2186d) after three refutation passes. The base is unchanged (agentic kernel, cheap migration, day-transition model, append-only history). What changed in this revision, in one paragraph: the server never writes items (one writer per device); "user decides" is now verifiable in code, not a string the model writes; capacity is information, never a gate; capture is stateless (no threads until the interview); kinds shrink from 15 to 6; finance and reading history are events, not items; the evening plan is anchored to a slot she picks (meeting end or day close) and is cheap to do; Today has a permanent attention strip so a skipped plan does not mean silence; the morning transition is honest about what the app can see; server push is specified as a real subsystem in Step 7, while Step 3 covers the gap with a 7-day local queue; paper and calendar move into Step 3. Every objection is answered in the appendix.
 
 Plain-English glossary:

@@ -1,5 +1,7 @@
 # Nidham — the system design
 
+> **Roadmap (2026-11-02).** What's being built is tracked in [ROADMAP.md](../../../ROADMAP.md). This design is still the main reference, with one change: the day now runs from Maghrib to the next Maghrib, which replaces R14 (Fajr to Fajr). The build steps below are re-ordered in the roadmap.
+
 **Date:** 2026-10-01 (revision 2, after a five-lens review) · **Status:** design spec, approved in conversation, awaiting her written review
 **Branch:** `phase-a-brain-fuel` · **How the app works today:** `docs/nidham-system.md`
 **Technical annex:** `docs/superpowers/brainstorm/2026-09-30-architecture-brief-draft.md`. It holds the engineer-level detail: how data is stored, what the AI is allowed to do, when reminders fire, how old data is moved over. Where this document and the annex disagree, **this document wins**. Section 12 lists every place it overrides the annex, and maps the annex's step numbers to the ones here.

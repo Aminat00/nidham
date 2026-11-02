@@ -1,5 +1,7 @@
 # Nidham — Ibadah & Balance Engine (roadmap)
 
+> **Superseded (2026-11-02).** What's being built is tracked in [ROADMAP.md](../../../ROADMAP.md). Where this doc disagrees with the October design (`2026-10-01-nidham-system-design.md`), the October design wins.
+
 **Date:** 2026-07-28
 **Status:** Roadmap — the ordered map, NOT a build spec. Each phase gets its own
 design spec → plan when we reach it.

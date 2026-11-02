@@ -1,5 +1,7 @@
 # Nidham — V1 Build Spec
 
+> **Superseded (2026-11-02).** This is the v1 spec, kept for history. What's being built is tracked in [ROADMAP.md](ROADMAP.md). Where this doc disagrees with the October design (`docs/superpowers/specs/2026-10-01-nidham-system-design.md`), the October design wins.
+
 **نِظام · "order"** — an agentic app that lets a Muslim with ADHD empty their head in ten seconds and watch each thing land, already scheduled around the five prayers. *Nidham proposes, you dispose.*
 
 **Stack:** React Native / Expo · TypeScript · in-memory state (no persistence in v1) · Arabic (RTL, first-class), Turkish, and English with a toggle. **Scope: tabs 1 & 2 only — Capture and Today.**
