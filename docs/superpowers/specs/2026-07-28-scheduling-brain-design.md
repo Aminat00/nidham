@@ -125,6 +125,15 @@ score = w1·deadline + w2·energyFit + w3·areaBalance + w4·priority
   and therefore see, the brain's reasoning. This is also the no-fluff rule: real computed
   reasons, never encouragement.
 
+> **Amendment 2026-10-19 — [ADR 0007](../../decisions/0007-estimate-cap.md).** The
+> "not a cap" rule above stands, and is now a recorded decision rather than a preference:
+> `estimateMin` is a planning figure, and the focus timer must never stop at it, because
+> the overrun is the only signal the §6 learner has. The owner's later request for a day
+> calendar that "cannot exceed capacity" is met by a **separate** mechanism — a soft
+> *day-capacity* check that states the overflow in minutes ("over by 45 min — what comes
+> off?") and never refuses a drop. Two mechanisms, two names. The ADR explains why a hard
+> cap in either place breaks the loop.
+
 ---
 
 ## 6. Focus timer — the sensor
@@ -143,6 +152,21 @@ interface FocusSession { id: string; itemId: string; start: string; end?: string
   rolling median ratio per bucket and scales future *agent* guesses by it. Buckets below a
   minimum sample count fall back to a global ratio; user-set estimates are never scaled.
 - Actuals are also the raw material for Muḥāsaba's analytics: real minutes per life-area.
+
+> **Amendment 2026-10-19 — the estimator is specified in
+> [2026-10-19-estimate-learner-design.md](2026-10-19-estimate-learner-design.md), under
+> [ADR 0007](../../decisions/0007-estimate-cap.md).** The loop above is unchanged; the
+> arithmetic is replaced. "Rolling median ratio" becomes the geometric median of *log*
+> ratios per bucket (durations are log-normal, so an arithmetic mean of ratios is the
+> wrong operator), and the "minimum sample count" fallback becomes smooth shrinkage toward
+> the global pool (`w = n/(n+k)`, `k ≈ 5`) — a sample-count threshold is a cliff, not a
+> fallback. The bucket also yields a range (10th/90th percentile) and a `P(day fits)`
+> figure from a 1000-draw simulation, not one number.
+>
+> The `FocusSession` sketch above is too thin to learn from. The shape to build is
+> `src/types/focus.ts`, which adds the estimate as it stood when `play` was pressed, a
+> completed/abandoned outcome, paused time and interruption count, and the window and day
+> key — none of which can be reconstructed if they are not written at session time.
 
 ---
 
@@ -240,6 +264,18 @@ not split into two items and not force-fit into one budget. Consequences:
   estimate-vs-actual comparison (§6) uses that total, never a single session.
 - An unfinished item stays eligible at the next checkpoint re-flow (§4) and is scored
   with a continuity boost so the brain resumes it rather than starting something new.
+
+> **Amendment 2026-10-19 — [ADR 0007](../../decisions/0007-estimate-cap.md).** "A
+> *planning* figure, not a cap" stands. Two consequences for the timer, spelled out here
+> because this is the section that justifies the overflow:
+>
+> 1. A session that runs past `estimateMin` is recorded **in full** — never clamped, never
+>    auto-stopped, never written as `min(actual, estimate)`. The overrun is what the §6
+>    learner is made of.
+> 2. An item that was stopped *without* being finished gives a **lower bound** on its real
+>    duration ("more than 40 min"), not a measurement. Summing those as if they were
+>    complete biases every learned estimate downward. `outcome` in `src/types/focus.ts` is
+>    what keeps the two apart.
 
 **3. Muḥāsaba — RESOLVED: computed readouts + optional journaling.**
 The primary content is **where the time actually went** — real minutes per life-area, per
