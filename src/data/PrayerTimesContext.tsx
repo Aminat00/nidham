@@ -30,11 +30,8 @@ async function resolveCoords(): Promise<Coords> {
 }
 
 /** Never let a hanging permission prompt / GPS fix stall startup. */
-function coordsWithTimeout(ms: number): Promise<Coords> {
-  return Promise.race([
-    resolveCoords(),
-    new Promise<Coords>((resolve) => setTimeout(() => resolve(DEFAULT_COORDS), ms)),
-  ]);
+function withTimeout(pending: Promise<Coords>, ms: number): Promise<Coords> {
+  return Promise.race([pending, new Promise<Coords>((resolve) => setTimeout(() => resolve(DEFAULT_COORDS), ms))]);
 }
 
 export function PrayerTimesProvider({ date, children }: { date: string; children: React.ReactNode }) {
@@ -45,9 +42,17 @@ export function PrayerTimesProvider({ date, children }: { date: string; children
     if (!ready) return; // wait for the persisted method before fetching
     let alive = true;
     (async () => {
-      const coords = await coordsWithTimeout(3000);
+      const pending = resolveCoords();
+      const coords = await withTimeout(pending, 3000);
       const live = await fetchPrayerTimes(coords, date, method);
       if (alive) setValue({ live, coords, loading: false });
+      if (coords !== DEFAULT_COORDS) return;
+      // The 3 seconds ran out (a slow GPS fix, or the permission prompt was still open).
+      // Without this the whole session keeps the fallback city's times.
+      const late = await pending;
+      if (!alive || late === DEFAULT_COORDS) return;
+      const liveLate = await fetchPrayerTimes(late, date, method);
+      if (alive && liveLate) setValue({ live: liveLate, coords: late, loading: false });
     })();
     return () => {
       alive = false;
