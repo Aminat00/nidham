@@ -48,6 +48,10 @@ export interface Strings {
   onlyPrayers: string;  // day line when nothing worldly is due today
   // manual controls
   pushToTomorrow: string;
+  // stop-before-salah reminder (phone notification)
+  salahChannel: string; // the Android notification category name
+  salahSoonTitle: string; // "{prayer} in {n} min · {time}"
+  salahSoonBody: string;
   pushedToast: string;
   undo: string;
   // nav
@@ -161,6 +165,9 @@ export const UI: Record<Lang, Strings> = {
     overCapacity: 'over capacity',
     onlyPrayers: 'Only prayers today',
     pushToTomorrow: 'Push to tomorrow',
+    salahChannel: 'Salah reminders',
+    salahSoonTitle: '{prayer} in {n} min · {time}',
+    salahSoonBody: 'Stop here and prepare for salah.',
     pushedToast: 'Moved to tomorrow.',
     undo: 'Undo',
     navToday: 'Today',
@@ -264,6 +271,9 @@ export const UI: Record<Lang, Strings> = {
     overCapacity: 'kapasite aşıldı',
     onlyPrayers: 'Bugün sadece namazlar',
     pushToTomorrow: 'Yarına ertele',
+    salahChannel: 'Namaz hatırlatmaları',
+    salahSoonTitle: '{prayer} {n} dk sonra · {time}',
+    salahSoonBody: 'Burada dur, namaza hazırlan.',
     pushedToast: 'Yarına taşındı.',
     undo: 'Geri al',
     navToday: 'Bugün',
@@ -367,6 +377,9 @@ export const UI: Record<Lang, Strings> = {
     overCapacity: 'فوق الطاقة',
     onlyPrayers: 'اليوم صلوات فقط',
     pushToTomorrow: 'أجّل إلى الغد',
+    salahChannel: 'تنبيهات الصلاة',
+    salahSoonTitle: '{prayer} بعد {n} دقيقة · {time}',
+    salahSoonBody: 'توقّف هنا واستعدّ للصلاة.',
     pushedToast: 'نُقلت إلى الغد.',
     undo: 'تراجع',
     navToday: 'اليوم',

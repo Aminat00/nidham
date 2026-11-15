@@ -53,6 +53,9 @@ Diyanet.
 - **1. Safety net** (2026-12-08, `d2d08bd`). `backup.test.ts` passes.
 - **Risale-i Nur part of the daily wird, with the reading timer** (2026-12-09). `ibadah.test.ts` and
   `focusLog.test.ts` pass. The timer is item 5's focus log, first used here.
+- **Nidham on the phone** (built 2026-11-15 on branch `nidham-claude-account-dd9393ee`, brought here
+  2026-12-09): `npm run apk`, and a reminder 15 minutes before each prayer. `reminders.test.ts` passes.
+  Still to see: one reminder arriving on her phone with the app closed.
 
 ## Now
 

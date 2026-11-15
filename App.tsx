@@ -26,6 +26,7 @@ import { ClockProvider, useToday } from './src/state/clock';
 import { SettingsProvider } from './src/state/settings';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { ReadingFocus } from './src/components/RisaleToday';
+import { usePrayerReminders } from './src/notify/prayerReminders';
 import type { Lang } from './src/i18n/strings';
 
 function AppInner() {
@@ -34,6 +35,7 @@ function AppInner() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [projectOpen, setProjectOpen] = useState<string | null>(null);
   const [taskOpen, setTaskOpen] = useState<string | null>(null);
+  usePrayerReminders(); // the 15-minute stop before each salah, as phone notifications
 
   const openProfile = () => setProfileOpen(true);
   const openProject = (id: string) => setProjectOpen(id);
