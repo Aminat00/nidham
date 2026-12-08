@@ -1,30 +1,31 @@
 import { advanceBy, todayPortion, RISALE_BOOKS, type ReadingEntry } from './ibadah';
 
-// Book 4 = Kastamonu Lâhikası (268 pp), book 5 = Lem'alar, book 14 = Muhâkemât (172 pp, the last).
+// Book 0 = Kastamonu Lâhikası (268 pp), book 1 = Sözler, book 12 = Muhâkemât (172 pp, the last).
 describe('advanceBy', () => {
   it('stays inside a book', () => {
-    expect(RISALE_BOOKS[4].pages).toBe(268);
-    expect(advanceBy('risale', { seg: 4, page: 200 }, 50)).toEqual({ pos: { seg: 4, page: 250 }, spans: [{ book: 4, from: 200, to: 250 }] });
+    expect(RISALE_BOOKS[0].pages).toBe(268);
+    expect(RISALE_BOOKS[12].name).toBe('Muhâkemât');
+    expect(advanceBy('risale', { seg: 0, page: 200 }, 50)).toEqual({ pos: { seg: 0, page: 250 }, spans: [{ book: 0, from: 200, to: 250 }] });
   });
 
   it('crosses into the next book', () => {
-    expect(advanceBy('risale', { seg: 4, page: 250 }, 50)).toEqual({
-      pos: { seg: 5, page: 32 },
-      spans: [{ book: 4, from: 250, to: 268 }, { book: 5, from: 0, to: 32 }],
+    expect(advanceBy('risale', { seg: 0, page: 250 }, 50)).toEqual({
+      pos: { seg: 1, page: 32 },
+      spans: [{ book: 0, from: 250, to: 268 }, { book: 1, from: 0, to: 32 }],
     });
   });
 
   it('lands on the start of the next book when a book ends exactly', () => {
-    expect(advanceBy('risale', { seg: 4, page: 218 }, 50)).toEqual({ pos: { seg: 5, page: 0 }, spans: [{ book: 4, from: 218, to: 268 }] });
+    expect(advanceBy('risale', { seg: 0, page: 218 }, 50)).toEqual({ pos: { seg: 1, page: 0 }, spans: [{ book: 0, from: 218, to: 268 }] });
   });
 
   it('stops at the end of the last book', () => {
-    expect(advanceBy('risale', { seg: 14, page: 160 }, 50)).toEqual({ pos: { seg: 14, page: 172 }, spans: [{ book: 14, from: 160, to: 172 }] });
+    expect(advanceBy('risale', { seg: 12, page: 160 }, 50)).toEqual({ pos: { seg: 12, page: 172 }, spans: [{ book: 12, from: 160, to: 172 }] });
   });
 
   it('reads nothing for zero or negative pages', () => {
-    expect(advanceBy('risale', { seg: 4, page: 200 }, 0)).toEqual({ pos: { seg: 4, page: 200 }, spans: [] });
-    expect(advanceBy('risale', { seg: 4, page: 200 }, -3)).toEqual({ pos: { seg: 4, page: 200 }, spans: [] });
+    expect(advanceBy('risale', { seg: 0, page: 200 }, 0)).toEqual({ pos: { seg: 0, page: 200 }, spans: [] });
+    expect(advanceBy('risale', { seg: 0, page: 200 }, -3)).toEqual({ pos: { seg: 0, page: 200 }, spans: [] });
   });
 
   it('caps a single-segment reading at its end', () => {
@@ -40,27 +41,27 @@ describe('todayPortion', () => {
   const today = '2026-12-08';
 
   it('starts at the current position when nothing is read today', () => {
-    expect(todayPortion([], { seg: 4, page: 200 }, today)).toEqual({ start: { seg: 4, page: 200 }, end: { seg: 4, page: 250 }, read: 0, target: 50 });
+    expect(todayPortion([], { seg: 0, page: 200 }, today)).toEqual({ start: { seg: 0, page: 200 }, end: { seg: 0, page: 250 }, read: 0, target: 50 });
   });
 
   it('keeps the day fixed after some pages are logged', () => {
-    const log: ReadingEntry[] = [{ date: today, key: 'risale', book: 4, from: 200, to: 230 }];
-    expect(todayPortion(log, { seg: 4, page: 230 }, today)).toEqual({ start: { seg: 4, page: 200 }, end: { seg: 4, page: 250 }, read: 30, target: 50 });
+    const log: ReadingEntry[] = [{ date: today, key: 'risale', book: 0, from: 200, to: 230 }];
+    expect(todayPortion(log, { seg: 0, page: 230 }, today)).toEqual({ start: { seg: 0, page: 200 }, end: { seg: 0, page: 250 }, read: 30, target: 50 });
   });
 
   it('counts a day that crossed into the next book', () => {
     const log: ReadingEntry[] = [
-      { date: today, key: 'risale', book: 5, from: 0, to: 10 },
-      { date: today, key: 'risale', book: 4, from: 250, to: 268 },
+      { date: today, key: 'risale', book: 1, from: 0, to: 10 },
+      { date: today, key: 'risale', book: 0, from: 250, to: 268 },
     ];
-    expect(todayPortion(log, { seg: 5, page: 10 }, today)).toEqual({ start: { seg: 4, page: 250 }, end: { seg: 5, page: 32 }, read: 28, target: 50 });
+    expect(todayPortion(log, { seg: 1, page: 10 }, today)).toEqual({ start: { seg: 0, page: 250 }, end: { seg: 1, page: 32 }, read: 28, target: 50 });
   });
 
   it('ignores other days and other readings', () => {
     const log: ReadingEntry[] = [
-      { date: '2026-12-07', key: 'risale', book: 4, from: 150, to: 200 },
+      { date: '2026-12-07', key: 'risale', book: 0, from: 150, to: 200 },
       { date: today, key: 'khatm', from: 10, to: 16 },
     ];
-    expect(todayPortion(log, { seg: 4, page: 200 }, today)).toEqual({ start: { seg: 4, page: 200 }, end: { seg: 4, page: 250 }, read: 0, target: 50 });
+    expect(todayPortion(log, { seg: 0, page: 200 }, today)).toEqual({ start: { seg: 0, page: 200 }, end: { seg: 0, page: 250 }, read: 0, target: 50 });
   });
 });

@@ -1,7 +1,7 @@
 /**
  * Ibadah tracker (Phase 1) — a dedicated screen for the daily awrād and the long-running
  * readings. Built from Nidham.dc.html's ibadah tab, wired to the real store: a progress
- * ring for today, cursor cards you log by page (Risale carries a 15-book külliyat bar +
+ * ring for today, cursor cards you log by page (Risale carries a külliyat bar per book +
  * an expandable book list), the binary daily awrād with streaks, and a reading log.
  * Today owns "did I do it"; this screen owns progress + page-logging.
  */
@@ -17,6 +17,7 @@ import { digits } from '../i18n/strings';
 import { ib, ibt } from '../i18n/ibadahStrings';
 import { CheckIcon, ChevronDownIcon, BookIcon } from '../components/Icons';
 import { ConsistencyCard } from '../components/ConsistencyCard';
+import { RisaleToday } from '../components/RisaleToday';
 import {
   AWRAD_DEFS,
   QURAN_DEFS,
@@ -74,7 +75,7 @@ export function IbadahScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ibadahCursors]);
 
-  const bookName = (i: number) => (lang === 'ar' ? RISALE_BOOKS[i].ar : RISALE_BOOKS[i].name);
+  const bookName = (i: number) => (lang === 'ar' ? RISALE_BOOKS[i]?.ar : RISALE_BOOKS[i]?.name) ?? '';
 
   // One binary-wird row (shared by the Qurʾān + awrād sections): checkbox · name · streak · window.
   const wirdRow = (a: BinaryDef, showBorder: boolean) => {
@@ -152,7 +153,7 @@ export function IbadahScreen() {
             let spotSub = '';
             if (key === 'risale') {
               spot = bookName(pos.seg);
-              spotSub = ibt(lang, 'bookOf', { n: digits(pos.seg + 1, lang) }) + (pos.seg === RISALE_BOOKS.length - 1 ? ` · ${ib(lang, 'lastBook')}` : '');
+              spotSub = ibt(lang, 'bookOf', { n: digits(pos.seg + 1, lang), t: digits(RISALE_BOOKS.length, lang) }) + (pos.seg === RISALE_BOOKS.length - 1 ? ` · ${ib(lang, 'lastBook')}` : '');
             } else if (key === 'khatm') {
               const j = pos.page === 0 ? 1 : Math.min(30, Math.floor(pos.page / (604 / 30)) + 1);
               spot = ibt(lang, 'juzOf', { j: digits(j, lang) });
@@ -209,8 +210,8 @@ export function IbadahScreen() {
                     <Text style={[styles.corpusLine, { textAlign: textStart(isRTL) }]}>{digits(corpusRead.toLocaleString('en-US'), lang)} / {digits(RISALE_TOTAL.toLocaleString('en-US'), lang)} {ib(lang, 'pp')}</Text>
                     <Pressable onPress={() => setShowBooks((s) => !s)} style={[styles.booksBox, { flexDirection: row(isRTL) }]} accessibilityRole="button">
                       <BookIcon size={14} color={colors.green} />
-                      <Text style={styles.booksToggle}>{ib(lang, showBooks ? 'hideBooks' : 'showBooks')}</Text>
-                      <Text style={styles.booksProgress}>{digits(pos.seg, lang)}/{digits(15, lang)} {ib(lang, 'booksDone')}</Text>
+                      <Text style={styles.booksToggle}>{showBooks ? ib(lang, 'hideBooks') : ibt(lang, 'showBooks', { n: digits(RISALE_BOOKS.length, lang) })}</Text>
+                      <Text style={styles.booksProgress}>{digits(pos.seg, lang)}/{digits(RISALE_BOOKS.length, lang)} {ib(lang, 'booksDone')}</Text>
                       <View style={showBooks ? styles.chevUp : undefined}><ChevronDownIcon size={11} color={colors.muted} /></View>
                     </Pressable>
                     {showBooks ? (
@@ -232,27 +233,33 @@ export function IbadahScreen() {
                   </View>
                 ) : null}
 
-                {/* stepper + log */}
-                <View style={[styles.logRow, { flexDirection: row(isRTL) }]}>
-                  <View style={[styles.stepper, { flexDirection: row(isRTL) }]}>
-                    <Pressable onPress={() => setCount(key, count - 1, remaining)} style={styles.stepBtn} hitSlop={4}><Text style={styles.stepSign}>−</Text></Pressable>
-                    <TextInput
-                      value={String(count)}
-                      onChangeText={(t) => setCount(key, parseInt(t.replace(/[^0-9]/g, '') || '0', 10), remaining)}
-                      inputMode="numeric"
-                      keyboardType="number-pad"
-                      style={styles.stepInput}
-                    />
-                    <Pressable onPress={() => setCount(key, count + 1, remaining)} style={styles.stepBtn} hitSlop={4}><Text style={styles.stepSign}>+</Text></Pressable>
-                  </View>
-                  <Pressable onPress={() => logReading(key, count)} style={[styles.logBtn, logged && count === 0 ? styles.logBtnDone : styles.logBtnActive]} accessibilityRole="button">
-                    {logged && count === 0 ? <CheckIcon size={13} color={colors.green} /> : null}
-                    <Text style={[styles.logText, { color: logged && count === 0 ? colors.green : colors.white }]}>
-                      {logged && count === 0 ? ib(lang, 'loggedBtn') : count > 0 ? `${ib(lang, 'logBtn')}  +${digits(count, lang)}` : ib(lang, 'logBtn')}
-                    </Text>
-                  </Pressable>
-                </View>
-                <Text style={styles.targetLine}>{pace === 0 ? ib(lang, 'openPace') : ibt(lang, 'perDayAim', { n: digits(pace, lang) })}</Text>
+                {key === 'risale' ? (
+                  <RisaleToday variant="inline" />
+                ) : (
+                  <>
+                    {/* stepper + log */}
+                    <View style={[styles.logRow, { flexDirection: row(isRTL) }]}>
+                      <View style={[styles.stepper, { flexDirection: row(isRTL) }]}>
+                        <Pressable onPress={() => setCount(key, count - 1, remaining)} style={styles.stepBtn} hitSlop={4}><Text style={styles.stepSign}>−</Text></Pressable>
+                        <TextInput
+                          value={String(count)}
+                          onChangeText={(t) => setCount(key, parseInt(t.replace(/[^0-9]/g, '') || '0', 10), remaining)}
+                          inputMode="numeric"
+                          keyboardType="number-pad"
+                          style={styles.stepInput}
+                        />
+                        <Pressable onPress={() => setCount(key, count + 1, remaining)} style={styles.stepBtn} hitSlop={4}><Text style={styles.stepSign}>+</Text></Pressable>
+                      </View>
+                      <Pressable onPress={() => logReading(key, count)} style={[styles.logBtn, logged && count === 0 ? styles.logBtnDone : styles.logBtnActive]} accessibilityRole="button">
+                        {logged && count === 0 ? <CheckIcon size={13} color={colors.green} /> : null}
+                        <Text style={[styles.logText, { color: logged && count === 0 ? colors.green : colors.white }]}>
+                          {logged && count === 0 ? ib(lang, 'loggedBtn') : count > 0 ? `${ib(lang, 'logBtn')}  +${digits(count, lang)}` : ib(lang, 'logBtn')}
+                        </Text>
+                      </Pressable>
+                    </View>
+                    <Text style={styles.targetLine}>{pace === 0 ? ib(lang, 'openPace') : ibt(lang, 'perDayAim', { n: digits(pace, lang) })}</Text>
+                  </>
+                )}
               </View>
             );
           })}

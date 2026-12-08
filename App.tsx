@@ -25,6 +25,7 @@ import { AuthProvider, useAuth } from './src/state/auth';
 import { ClockProvider, useToday } from './src/state/clock';
 import { SettingsProvider } from './src/state/settings';
 import { ProfileScreen } from './src/screens/ProfileScreen';
+import { ReadingFocus } from './src/components/RisaleToday';
 import type { Lang } from './src/i18n/strings';
 
 function AppInner() {
@@ -67,6 +68,7 @@ function AppInner() {
           <TaskDetailScreen taskId={taskOpen} onClose={() => setTaskOpen(null)} />
         </View>
       )}
+      <ReadingFocus />
       <StatusBar style="dark" />
     </View>
   );

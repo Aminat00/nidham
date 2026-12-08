@@ -44,6 +44,11 @@ describe('minutesPerPage', () => {
     expect(minutesPerPage([done(60, 30), s0, done(null, 40), done(15, 0), done(10, 50, 'ib_khatm')], 'ib_risale')).toBe(2);
   });
 
+  it('skips a zero-minute session', () => {
+    expect(minutesPerPage([done(0, 50)], 'ib_risale')).toBeNull();
+    expect(minutesPerPage([done(0, 50), done(40, 20)], 'ib_risale')).toBe(2);
+  });
+
   it('knows nothing until a session with pages is finished', () => {
     expect(minutesPerPage([s0], 'ib_risale')).toBeNull();
   });

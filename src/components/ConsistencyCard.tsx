@@ -98,7 +98,7 @@ export function ConsistencyCard() {
   const selLabel = selIsToday
     ? strings.today
     : new Intl.DateTimeFormat(locOf(lang), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(noon(sel.date));
-  const bookName = (i: number) => (lang === 'ar' ? RISALE_BOOKS[i].ar : RISALE_BOOKS[i].name);
+  const bookName = (i: number) => (lang === 'ar' ? RISALE_BOOKS[i]?.ar : RISALE_BOOKS[i]?.name) ?? '';
   const arrow = lang === 'ar' ? ' ← ' : ' → ';
 
   const tab = (label: string, on: boolean, onPress: () => void) => (

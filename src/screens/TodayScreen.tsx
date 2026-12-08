@@ -10,6 +10,7 @@ import React, { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Item } from '../types/item';
 import { ProfileButton } from '../components/ProfileButton';
+import { RisaleToday } from '../components/RisaleToday';
 import { Badge, CheckBox, Dot, EnergyDot, TimelineNode } from '../components/primitives';
 import { amiri, colors, ff, fs, space } from '../theme/tokens';
 import { row, startSide, textStart, writingDirection } from '../theme/rtl';
@@ -392,6 +393,8 @@ export function TodayScreen({ onOpenProfile, onOpenTask }: { onOpenProfile: () =
 
         {nowPrayer && <NowStrip prayer={nowPrayer} time={timeOf(nowPrayer)} mode={active.mode} />}
 
+        <RisaleToday style={styles.risale} />
+
         {/* Flow header — the real, computed day load (or "Only prayers today"). */}
         <View style={[styles.flowHeader, { flexDirection: row(isRTL) }]}>
           <Text style={styles.flowTitle}>{strings.flowTitle}</Text>
@@ -465,6 +468,7 @@ const styles = StyleSheet.create({
   nowSub: { fontSize: fs(12), fontFamily: ff('500'), color: colors.muted },
   scriptSm: { fontFamily: amiri(), fontSize: fs(14), color: colors.muted },
 
+  risale: { marginTop: 16 },
   flowHeader: { justifyContent: 'space-between', alignItems: 'baseline', marginTop: 22, marginBottom: 10, paddingHorizontal: 2 },
   flowTitle: { fontSize: fs(15), fontFamily: ff('700'), color: colors.ink },
   flowCount: { fontSize: fs(12), fontFamily: ff('500'), color: colors.muted },

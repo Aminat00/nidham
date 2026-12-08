@@ -29,9 +29,11 @@ import { usePrayerTimes } from '../data/PrayerTimesContext';
 import { useAuth } from './auth';
 import { fetchAll, saveAll, deleteAll, deleteItems } from '../data/itemsRepo';
 import { backupIfDue } from '../data/backupsRepo';
+import { startSession, stopSession, runningSession } from './focusLog';
+import type { FocusSession } from '../types/focus';
 import { addMinutes, windowBaseTime, suggestCurrentWindow, scheduledFields, captureTaskToItem, isLoadBearing, pushedToTomorrow, isOnDay, type Times } from './schedule';
 import type { CaptureTask } from '../agent/captureContract';
-import { SEED_CURSORS, advance, segTotal, type CursorKey, type CursorPos, type AwradKey, type ReadingEntry } from '../data/ibadah';
+import { RISALE_BOOKS, SEED_CURSORS, advanceBy, todayPortion, type CursorKey, type CursorPos, type AwradKey, type ReadingEntry } from '../data/ibadah';
 
 /** Minimum "Nidham is scheduling…" duration — keeps the moment calm, never jumpy. */
 const MIN_THINKING_MS = 1500;
@@ -125,6 +127,18 @@ interface StoreValue {
   isCursorLoggedToday: (key: CursorKey) => boolean;
   /** Consecutive-day streak for an ibadah key (`ib_<key>`). */
   streakOf: (key: string) => number;
+  /** Set a reading's position by hand (book + page). Logs nothing. */
+  setCursor: (key: CursorKey, pos: CursorPos) => void;
+
+  /* ---- Reading timer (the focus log) ---- */
+  /** Every timed session, newest first. A running one has `stoppedAt: null`. */
+  focusSessions: FocusSession[];
+  /** Start timing a reading. No-op while another session is running. */
+  startReading: (key: CursorKey, estimateMin: number | null) => void;
+  /** Stop the running session and log the pages read in it. */
+  stopReading: (pages: number) => void;
+  /** Throw away the running session (started by mistake). */
+  discardReading: () => void;
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -155,6 +169,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // Ibadah tracker: reading positions per cursor + the dated reading log.
   const [ibadahCursors, setIbadahCursors] = useState<Record<CursorKey, CursorPos>>(SEED_CURSORS);
   const [readingLog, setReadingLog] = useState<ReadingEntry[]>([]);
+  const [focusSessions, setFocusSessions] = useState<FocusSession[]>([]);
 
   const phaseRef = useRef<Phase>('idle');
   phaseRef.current = phase;
@@ -175,6 +190,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   ibadahCursorsRef.current = ibadahCursors;
   const readingLogRef = useRef(readingLog);
   readingLogRef.current = readingLog;
+  const focusSessionsRef = useRef(focusSessions);
+  focusSessionsRef.current = focusSessions;
   const timesRef = useRef<Times>(PRAYER_TIMES);
   timesRef.current = live?.times ?? PRAYER_TIMES;
 
@@ -209,8 +226,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         for (const id of deleted) delete byId[id]; // keep deleted seed items gone
         setDeletedIds(deleted);
         setFeedIds(persisted.feedIds);
-        if (persisted.ibadahCursors) setIbadahCursors({ ...SEED_CURSORS, ...persisted.ibadahCursors });
+        if (persisted.ibadahCursors) {
+          const c = { ...SEED_CURSORS, ...persisted.ibadahCursors };
+          // ponytail: the book order changed 2026-12-09 (15 books to her 13-book plan). A saved Risale
+          // spot past the new list falls back to the seed; an in-range old spot is not remapped.
+          if (!RISALE_BOOKS[c.risale.seg]) c.risale = SEED_CURSORS.risale;
+          setIbadahCursors(c);
+        }
         if (persisted.readingLog) setReadingLog(persisted.readingLog);
+        if (persisted.focusSessions) setFocusSessions(persisted.focusSessions);
       } else {
         setFeedIds(capturedIds);
       }
@@ -311,7 +335,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (SEED_IDS.has(it.id)) overrides[it.id] = { status: it.status, day: it.day };
       else captures.push(it);
     }
-    saveState({ overrides, captures, feedIds, deletedIds: [...deletedIds], completions: [...completions], ibadahCursors, readingLog }, userId);
+    saveState({ overrides, captures, feedIds, deletedIds: [...deletedIds], completions: [...completions], ibadahCursors, readingLog, focusSessions }, userId);
 
     if (userId && cloudPulledRef.current === userId) {
       if (cloudSaveTimer.current) clearTimeout(cloudSaveTimer.current);
@@ -319,7 +343,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         saveAll(userId, Object.values(itemsById).filter(isSynced), feedIds);
       }, 600);
     }
-  }, [itemsById, feedIds, deletedIds, completions, ibadahCursors, readingLog, userId]);
+  }, [itemsById, feedIds, deletedIds, completions, ibadahCursors, readingLog, focusSessions, userId]);
 
   const upsertItems = useCallback((incoming: Item[]) => {
     setItemsById((prev) => {
@@ -398,18 +422,50 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // position — never an absolute page, so a small number can't rewind you. Today's entry
   // for this reading accumulates (its `from` stays where the day began).
   const logReading = useCallback((key: CursorKey, pagesRead: number) => {
-    if (pagesRead <= 0) return;
     const pos = ibadahCursorsRef.current[key];
     if (!pos) return;
-    const to = Math.min(segTotal(key, pos), pos.page + pagesRead); // can't over-read a segment
-    if (to === pos.page) return; // already at the end
-    const book = key === 'risale' ? pos.seg : undefined;
-    const todays = readingLogRef.current.find((e) => e.date === today && e.key === key && e.book === book);
-    const entry: ReadingEntry = { date: today, key, book, from: todays ? todays.from : pos.page, to };
-    setReadingLog((log) => [entry, ...log.filter((e) => !(e.date === today && e.key === key && e.book === book))]);
-    setIbadahCursors((prev) => ({ ...prev, [key]: advance(key, prev[key], to) }));
+    // Risale runs on into the next book; each book read today gets its own entry.
+    const { pos: next, spans } = advanceBy(key, pos, pagesRead);
+    if (!spans.length) return; // already at the end
+    setReadingLog((log) => {
+      let out = log;
+      for (const sp of spans) {
+        const same = (e: ReadingEntry) => e.date === today && e.key === key && e.book === sp.book;
+        const todays = out.find(same);
+        out = [{ date: today, key, book: sp.book, from: todays ? todays.from : sp.from, to: sp.to }, ...out.filter((e) => !same(e))];
+      }
+      return out;
+    });
+    ibadahCursorsRef.current = { ...ibadahCursorsRef.current, [key]: next };
+    setIbadahCursors((prev) => ({ ...prev, [key]: next }));
     setCompletions((c) => { const n = new Set(c); n.add(`ib_${key}|${today}`); return n; });
   }, [today]);
+
+  const setCursor = useCallback((key: CursorKey, pos: CursorPos) => {
+    ibadahCursorsRef.current = { ...ibadahCursorsRef.current, [key]: pos };
+    setIbadahCursors((prev) => ({ ...prev, [key]: pos }));
+  }, []);
+
+  const startReading = useCallback((key: CursorKey, estimateMin: number | null) => {
+    setFocusSessions((list) =>
+      runningSession(list) ? list : [startSession(`ib_${key}`, nowISO(), suggestCurrentWindow(timesRef.current, new Date()), today, estimateMin), ...list],
+    );
+  }, [today, nowISO]);
+
+  const stopReading = useCallback((pages: number) => {
+    const running = runningSession(focusSessionsRef.current);
+    if (!running) return;
+    const key = running.itemId.replace(/^ib_/, '') as CursorKey;
+    const pos = ibadahCursorsRef.current[key];
+    // Pages actually moved (the corpus can end before the number typed).
+    const read = pos ? advanceBy(key, pos, pages).spans.reduce((n, sp) => n + sp.to - sp.from, 0) : 0;
+    const portion = key === 'risale' && pos ? todayPortion(readingLogRef.current, pos, today) : null;
+    const outcome = portion && portion.read + read >= portion.target ? 'completed' : 'abandoned';
+    if (read > 0) logReading(key, read);
+    setFocusSessions((list) => list.map((s) => (s.id === running.id ? stopSession(s, nowISO(), read, outcome) : s)));
+  }, [today, nowISO, logReading]);
+
+  const discardReading = useCallback(() => setFocusSessions((list) => list.filter((s) => s.stoppedAt)), []);
 
   const toggleWird = useCallback((key: AwradKey) => {
     const k = `ib_${key}|${today}`;
@@ -701,6 +757,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       wirdDoneOn,
       isCursorLoggedToday,
       streakOf,
+      setCursor,
+      focusSessions,
+      startReading,
+      stopReading,
+      discardReading,
     }),
     [
       phase,
@@ -742,6 +803,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       wirdDoneOn,
       isCursorLoggedToday,
       streakOf,
+      setCursor,
+      focusSessions,
+      startReading,
+      stopReading,
+      discardReading,
     ],
   );
 

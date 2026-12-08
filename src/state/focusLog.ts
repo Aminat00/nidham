@@ -39,12 +39,13 @@ export function runningSession(list: FocusSession[]): FocusSession | undefined {
   return list.find((s) => !s.stoppedAt);
 }
 
-/** Real minutes per page for one reading, from finished sessions. Null until there is one. */
+/** Real minutes per page for one reading, from finished sessions. Null until there is one.
+ *  A session under a minute (started and stopped by mistake) teaches nothing, so it is skipped. */
 export function minutesPerPage(list: FocusSession[], itemId: string): number | null {
   let min = 0;
   let pages = 0;
   for (const s of list) {
-    if (s.itemId !== itemId || !s.stoppedAt || s.focusedMin == null || !s.pages || s.pages <= 0) continue;
+    if (s.itemId !== itemId || !s.stoppedAt || !s.focusedMin || s.focusedMin <= 0 || !s.pages || s.pages <= 0) continue;
     min += s.focusedMin;
     pages += s.pages;
   }
