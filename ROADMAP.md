@@ -3,7 +3,7 @@
 The one place that says what we're building now, what's next, and what is parked.
 Every plan and spec under `docs/` is reference material. If one of them disagrees with this file, this file wins.
 
-**Last updated:** 2026-11-02
+**Last updated:** 2026-12-08
 
 ## Three rules
 
@@ -17,6 +17,14 @@ Every plan and spec under `docs/` is reference material. If one of them disagree
 - **The Hijri calendar is a setting.** Diyanet by default for Aminat; Umm al-Qura; a ±1 day adjustment for moon-sighting countries.
 - **Work deadlines stay Gregorian.** Sunset never moves a "due Monday".
 - **Iteration 1 is the spiritual foundation. Iteration 2 is projects.**
+- **Deen is number one (2026-12-08).** Work and dealings with people count as ibadah too, and
+  come after it. The app's first job is to get the daily wird read: Risale-i Nur 50 pages a
+  day, Cevşen in full every day, and portions of the Qur'an, Delâil-i Nur and Hizbü'l-Hakaik
+  read in repeating rounds.
+- **Sunsama plans the week for now (2026-12-08).** Nidham's job is the wird, done well enough
+  that Aminat uses it every day. The desktop week board goes back to Not now.
+- **What Nidham is for, in her words (2026-12-08):** logging, Risale-i Nur reading, prayer
+  times, then capturing thoughts.
 - When older docs disagree with each other: this file wins, then the October design
   (`docs/superpowers/specs/2026-10-01-nidham-system-design.md`) with its annex
   (`docs/superpowers/brainstorm/2026-09-30-architecture-brief-draft.md`), then everything older.
@@ -34,13 +42,48 @@ Diyanet.
 
 ## Now
 
-**2. Safety net.** A "copy my data" export before anything touches saved dates (October design, Step 1a).
+**1. Safety net.** First, because the wird and the Islamic day both change saved data. A "copy my data" export before anything touches saved dates (October design, Step 1a).
 Done when: `backup.test.ts` passes — an export of the saved data re-imports with the same
 item, tick and reading-log counts.
 
 ## Next — iteration 1: the spiritual foundation (in order)
 
-**3. The Islamic day.** One function, `islamicDayOf(time)`, used everywhere. Today starts at
+**2. Daily wird.** The daily reading Aminat set on 2026-12-08, on the phone. Each item shows
+today's portion as "from page X to page Y" and a done mark.
+- Risale-i Nur: 50 pages a day through the books in her order, rolling into the next book.
+- Hizbü'l-Hakaik: one round a week, 22 pages a day, skipping what she reads every day anyway
+  (Cevşen, Delâil-i Nur, Yasin, the tahajjud du'a). Page map: `docs/reference/hizbul-hakaik-pages.md`.
+- Cevşen and Delâil-i Nur: in full, every day.
+- The tahajjud du'a (Hizbü'l-Hakaik 233–237, to confirm with her): every night.
+- Yasin in the morning, Waqiah in the evening.
+- Qur'an: portion size still to decide with her.
+Replaces the old "Ibadah trackers check". Also open: Fetih and Mülk in or out of the Hizb round,
+and the Risale page counts in `src/data/ibadah.ts` against the edition she reads on risaleoku.com.
+Done when: `wird.test.ts` passes — a week of Hizbü'l-Hakaik portions matches the page map's table
+exactly; a 50-page Risale portion that crosses a book's end continues in the next book; a daily
+item counts as done only on the day it was ticked.
+
+**3. Prayer times on the phone.** Before the reminders, because a reminder is only as right as its prayer time. `adhan-js` replaces the Aladhan website. Three separate
+settings: Hijri calendar, prayer-time method, Asr rule (Hanafi or standard). No default city:
+use the device location, or ask.
+Done when: `prayerTimes.test.ts` passes — a year of times for Aminat's city matches Diyanet's
+published table within 2 minutes.
+
+**4. Wird reminders.** At its prayer, each wird item sends a phone reminder with today's pages
+("Hizbü'l-Hakaik p. 87–108"). Only the wird; other notifications stay parked. Android build.
+Done when: `reminders.test.ts` passes — for any day, the schedule has one reminder per wird item at
+its prayer's time — and Aminat has seen them arrive on her phone for one full day.
+
+**5. Reading timer (the first use of the focus log).** Start, focus, stop on a wird item; the app
+saves the minutes and the pages. That gives her real minutes per page, so the day's plan shows
+honest time. Follows ADR 0007: the timer never stops at the estimate, and a stop before the
+portion is done is saved as "at least X minutes". Shape: `src/types/focus.ts`. Tasks use the same
+log next.
+Done when: `focus.test.ts` passes — a session past its estimate is saved in full; a session
+stopped before the portion is done is saved as a lower bound; minutes per page comes from
+finished sessions only.
+
+**6. The Islamic day.** One function, `islamicDayOf(time)`, used everywhere. Today starts at
 Maghrib, then Isha, Fajr, Dhuhr, Asr. A switch date keeps every tick, streak and reading log
 from before it on its old day. Write it up as ADR 0008 and amend R14 in the October design.
 Done when: `islamicDay.test.ts` passes — the first Tarawih belongs to Ramadan 1; a 21:00 tick
@@ -48,28 +91,16 @@ belongs to the next Gregorian date's Islamic day; a 00:30 tick belongs to the sa
 as the evening before; every moment maps to exactly one day (`fast-check`); totals from before
 the switch date are unchanged.
 
-**4. Hijri calendar setting.** Diyanet (default), Umm al-Qura, and a ±1 day adjustment. Each
+**7. Hijri calendar setting.** Diyanet (default), Umm al-Qura, and a ±1 day adjustment. Each
 calendar is stored as a list of month-start dates. First confirm, from Diyanet's own sources,
 that Diyanet publishes its months in advance.
 Done when: `hijri.test.ts` passes — every month start for 1447 and 1448 matches Diyanet's
 published list and the official Umm al-Qura calendar exactly.
 
-**5. Prayer times on the phone.** `adhan-js` replaces the Aladhan website. Three separate
-settings: Hijri calendar, prayer-time method, Asr rule (Hanafi or standard). No default city:
-use the device location, or ask.
-Done when: `prayerTimes.test.ts` passes — a year of times for Aminat's city matches Diyanet's
-published table within 2 minutes.
-
-**6. Planning between prayers.** Today shows the windows between prayers, each with its free
+**8. Planning between prayers.** Today shows the windows between prayers, each with its free
 minutes. A chore can be placed in a window. One-off chores only (builds on October design, Step 0).
 Done when: `windows.test.ts` passes — windows plus prayers add up to the full day, to the
 minute, for 365 days; a placed chore shows in its window and its minutes leave that window's free time.
-
-**7. Ibadah trackers check.** Keep what's built. Ask Aminat how she reads Jawshan and
-Hizbü'l-Hakaik, and set the tracking unit to match. Check the Risale page counts in
-`src/data/ibadah.ts` against the printed books (the code lists 15 books; she said 14).
-Done when: Aminat has signed off the units and page counts, and `ibadah.test.ts` covers
-book-to-book roll-over in `advance()`.
 
 ## Iteration 2 — projects
 
@@ -77,7 +108,9 @@ book-to-book roll-over in `advance()`.
 
 ## Not now (parked on purpose)
 
-- Focus timer and learning how long tasks take. Designed and parked:
+- Desktop week board (prayer windows as rows, days as columns, Maghrib to Maghrib). Parked
+  2026-12-08: Sunsama covers week planning for now. Layouts canvas: https://claude.ai/artifact/TwjNEhJSJoGAzekYpGPJRq
+- Learning task estimates from the focus log (the estimator). Designed and parked:
   `docs/decisions/0007-estimate-cap.md`, `docs/superpowers/specs/2026-10-19-estimate-learner-design.md`, `src/types/focus.ts`
 - Auto-planning ("Plan it for me"), the scheduling brain's fill score, re-flow at prayers
 - Carry-over at the day change, and the "pushed 2×" counter
@@ -86,7 +119,6 @@ book-to-book roll-over in `advance()`.
 - Muhasaba analytics
 - A voice agent that acts for you
 - An MCP server for AI agents
-- Web version, Sunsama-style calendar board, drag and drop, kanban board
 - Moving the AI from n8n to a server function (the "secretary")
-- Notifications
+- Notifications other than the wird reminders
 - Money tracking
