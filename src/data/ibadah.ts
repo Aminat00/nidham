@@ -49,6 +49,9 @@ export const RISALE_BOOKS: { name: string; ar: string; pages: number }[] = [
 
 export const RISALE_TOTAL = RISALE_BOOKS.reduce((a, b) => a + b.pages, 0); // 5,939
 
+/** Aminat's daily Risale-i Nur portion (decided 2026-12-08). */
+export const RISALE_PER_DAY = 50;
+
 /** Pace of a cursor: open (no target) · steady (pp/day) · cycle (finish all in N days, resets). */
 export type Cadence =
   | { kind: 'open' }
@@ -67,7 +70,7 @@ export interface CursorDef {
 }
 
 export const CURSOR_DEFS: Record<CursorKey, CursorDef> = {
-  risale: { key: 'risale', ar: 'نور', window: 'morning', total: 0, cadence: { kind: 'open' }, multiSeg: true },
+  risale: { key: 'risale', ar: 'نور', window: 'morning', total: 0, cadence: { kind: 'steady', perDay: RISALE_PER_DAY }, multiSeg: true },
   khatm: { key: 'khatm', ar: 'قرآن', window: 'fajr', total: 604, cadence: { kind: 'steady', perDay: 6 } },
   hizb: { key: 'hizb', ar: 'حزب', window: 'fajr', total: 173, cadence: { kind: 'cycle', periodDays: 14 } },
   baqarah: { key: 'baqarah', ar: 'البقرة', window: 'fajr', total: 48, cadence: { kind: 'steady', perDay: 3 } },
@@ -136,4 +139,58 @@ export function advance(key: CursorKey, pos: CursorPos, toPage: number): CursorP
     return { seg: 0, page: 0 }; // cycle complete → start the next one
   }
   return { seg: 0, page: toPage };
+}
+
+/** One continuous stretch read inside one segment (a book, for Risale). */
+export interface Span {
+  book?: number;
+  from: number;
+  to: number;
+}
+
+/**
+ * Move a cursor forward by a page COUNT. Risale runs on into the next book(s) and stops at
+ * the end of the last one; other readings stop at their end (a cycle starts its next round).
+ * Returns the new position and the stretches read, one per book.
+ */
+export function advanceBy(key: CursorKey, pos: CursorPos, pages: number): { pos: CursorPos; spans: Span[] } {
+  let left = Math.floor(pages);
+  if (!(left > 0)) return { pos, spans: [] };
+  if (!CURSOR_DEFS[key].multiSeg) {
+    const to = Math.min(CURSOR_DEFS[key].total, pos.page + left);
+    return to === pos.page ? { pos, spans: [] } : { pos: advance(key, pos, to), spans: [{ from: pos.page, to }] };
+  }
+  const spans: Span[] = [];
+  let cur = pos;
+  while (left > 0) {
+    const total = RISALE_BOOKS[cur.seg].pages;
+    const to = Math.min(total, cur.page + left);
+    if (to === cur.page) break; // already at the end of the last book
+    spans.push({ book: cur.seg, from: cur.page, to });
+    left -= to - cur.page;
+    cur = advance(key, cur, to);
+    if (cur.page === total) break; // the last book is finished; advance() keeps us there
+  }
+  return { pos: cur, spans };
+}
+
+/**
+ * Today's Risale portion. It is fixed for the day: it starts where the day's first logged
+ * pages started (or at the current position if nothing is logged yet) and runs `perDay`
+ * pages from there, across books.
+ */
+export function todayPortion(
+  log: ReadingEntry[],
+  pos: CursorPos,
+  today: string,
+  perDay: number = RISALE_PER_DAY,
+): { start: CursorPos; end: CursorPos; read: number; target: number } {
+  const todays = log.filter((e) => e.date === today && e.key === 'risale');
+  const read = todays.reduce((n, e) => n + (e.to - e.from), 0);
+  let start = pos;
+  for (const e of todays) {
+    const at = { seg: e.book ?? 0, page: e.from };
+    if (todays[0] === e || at.seg < start.seg || (at.seg === start.seg && at.page < start.page)) start = at;
+  }
+  return { start, end: advanceBy('risale', start, perDay).pos, read, target: perDay };
 }
