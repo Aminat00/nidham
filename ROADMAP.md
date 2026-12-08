@@ -3,7 +3,7 @@
 The one place that says what we're building now, what's next, and what is parked.
 Every plan and spec under `docs/` is reference material. If one of them disagrees with this file, this file wins.
 
-**Last updated:** 2026-12-08
+**Last updated:** 2026-12-09
 
 ## Three rules
 
@@ -35,30 +35,37 @@ Every plan and spec under `docs/` is reference material. If one of them disagree
 Gregorian/Hijri month calendar, the project interview with milestones and steps, minute
 estimates on tasks, the Ibadah tab (Risale page by page across the books, Qur'an khatm, the
 Hizb cycle, daily Qur'an and awrād ticks, a 35-day consistency view), cloud copy in Supabase. Pushed tasks come back the next day (fixed 2026-11-02, `c92f0dd`).
+Safety net (2026-12-08): a copy of all saved data once a day when the app opens and on "Back up now"
+in Profile, 7 kept on the phone, one per day in Supabase `backups`. Risale-i Nur today (2026-12-09):
+50 pages a day through her 13-book plan ("Risalem II" on risaleoku.com, Kastamonu first), from page X
+to page Y, a reading timer that opens a full-screen focus view, minutes per page from timed readings,
+"Log pages" for reading done without the timer, and "Change position".
 
-**Not right yet:** the day flips at midnight; prayer times come from a website with Istanbul
+**Not right yet:** readings, ticks and timer sessions live on each device; only tasks sync to
+Supabase (plus the daily backup copy). Task sync was broken from 2026-07-24 to 2026-12-09 because two
+column migrations were never run; fixed 2026-12-09. The day flips at midnight; prayer times come from a website with Istanbul
 as the fallback city; the date on screen follows the Saudi calendar while prayer times follow
 Diyanet.
 
+## Done
+
+- **1. Safety net** (2026-12-08, `d2d08bd`). `backup.test.ts` passes.
+- **Risale-i Nur part of the daily wird, with the reading timer** (2026-12-09). `ibadah.test.ts` and
+  `focusLog.test.ts` pass. The timer is item 5's focus log, first used here.
+
 ## Now
 
-**1. Safety net.** First, because the wird and the Islamic day both change saved data. A "copy my data" export before anything touches saved dates (October design, Step 1a).
-Done when: `backup.test.ts` passes — an export of the saved data re-imports with the same
-item, tick and reading-log counts.
-
-## Next — iteration 1: the spiritual foundation (in order)
-
-**2. Daily wird.** The daily reading Aminat set on 2026-12-08, on the phone. Each item shows
-today's portion as "from page X to page Y" and a done mark.
-- Risale-i Nur: 50 pages a day through the books in her order, rolling into the next book.
+**2. Daily wird (the rest).** The daily reading Aminat set on 2026-12-08, on the phone. Each item shows
+today's portion as "from page X to page Y" and a done mark. Risale-i Nur is done (see Done).
 - Hizbü'l-Hakaik: one round a week, 22 pages a day, skipping what she reads every day anyway
   (Cevşen, Delâil-i Nur, Yasin, the tahajjud du'a). Page map: `docs/reference/hizbul-hakaik-pages.md`.
 - Cevşen and Delâil-i Nur: in full, every day.
 - The tahajjud du'a (Hizbü'l-Hakaik 233–237, to confirm with her): every night.
 - Yasin in the morning, Waqiah in the evening.
 - Qur'an: portion size still to decide with her.
-Replaces the old "Ibadah trackers check". Also open: Fetih and Mülk in or out of the Hizb round,
-and the Risale page counts in `src/data/ibadah.ts` against the edition she reads on risaleoku.com.
+Replaces the old "Ibadah trackers check". Also open: Fetih and Mülk in or out of the Hizb round.
+Risale page counts: Kastamonu Lâhikası (268) matches risaleoku.com; the other 12 are not checked yet
+(her plan says 5,228 pages in all, `src/data/ibadah.ts` adds up to 5,400).
 Done when: `wird.test.ts` passes — a week of Hizbü'l-Hakaik portions matches the page map's table
 exactly; a 50-page Risale portion that crosses a book's end continues in the next book; a daily
 item counts as done only on the day it was ticked.
@@ -74,7 +81,8 @@ published table within 2 minutes.
 Done when: `reminders.test.ts` passes — for any day, the schedule has one reminder per wird item at
 its prayer's time — and Aminat has seen them arrive on her phone for one full day.
 
-**5. Reading timer (the first use of the focus log).** Start, focus, stop on a wird item; the app
+**5. Reading timer for the other wird items (the focus log).** Built for Risale-i Nur on 2026-12-09.
+ Start, focus, stop on a wird item; the app
 saves the minutes and the pages. That gives her real minutes per page, so the day's plan shows
 honest time. Follows ADR 0007: the timer never stops at the estimate, and a stop before the
 portion is done is saved as "at least X minutes". Shape: `src/types/focus.ts`. Tasks use the same
@@ -121,4 +129,7 @@ minute, for 365 days; a placed chore shows in its window and its minutes leave t
 - An MCP server for AI agents
 - Moving the AI from n8n to a server function (the "secretary")
 - Notifications other than the wird reminders
+- Syncing readings, ticks and timer sessions across devices (she asked for cloud sync 2026-12-08;
+  today only tasks sync, the rest has a daily cloud backup)
+- A "capture a thought" button inside the reading focus view
 - Money tracking
