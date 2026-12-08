@@ -9,6 +9,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Item, Status } from '../types/item';
 import type { Lang } from '../i18n/strings';
 import type { CursorKey, CursorPos, ReadingEntry } from '../data/ibadah';
+import type { FocusSession } from '../types/focus';
+import type { Backup } from './backup';
 
 const LANG_KEY = 'nidham.lang.v1';
 
@@ -39,6 +41,8 @@ export interface PersistedState {
   ibadahCursors?: Partial<Record<CursorKey, CursorPos>>;
   /** Dated reading log — what was read each day (newest first). Local-only in Phase 1. */
   readingLog?: ReadingEntry[];
+  /** Timed sessions (the focus log). A running one has `stoppedAt: null`. */
+  focusSessions?: FocusSession[];
 }
 
 export async function loadState(userId?: string | null): Promise<PersistedState | null> {
@@ -72,6 +76,39 @@ export async function saveLang(lang: Lang): Promise<void> {
     await AsyncStorage.setItem(LANG_KEY, lang);
   } catch {
     /* ignore */
+  }
+}
+
+/**
+ * Dated copies of the saved state, newest first, kept on the phone. Separate key from the
+ * live state, so a reset (`clearState`) never touches them. `cloud` says whether the same
+ * copy also reached Supabase.
+ */
+export interface StoredBackup {
+  backup: Backup;
+  cloud: boolean;
+}
+const backupsKey = (userId?: string | null) => `nidham.backups.v1.${userId ?? 'local'}`;
+const KEEP_BACKUPS = 7;
+
+export async function loadLocalBackups(userId?: string | null): Promise<StoredBackup[]> {
+  try {
+    const raw = await AsyncStorage.getItem(backupsKey(userId));
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? (list as StoredBackup[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Add a copy at the front (or, with `replaceNewest`, overwrite the front one). Keeps 7. */
+export async function saveLocalBackup(entry: StoredBackup, userId?: string | null, replaceNewest = false): Promise<void> {
+  const list = await loadLocalBackups(userId);
+  const rest = replaceNewest ? list.slice(1) : list;
+  try {
+    await AsyncStorage.setItem(backupsKey(userId), JSON.stringify([entry, ...rest].slice(0, KEEP_BACKUPS)));
+  } catch {
+    // Best-effort, like saveState.
   }
 }
 

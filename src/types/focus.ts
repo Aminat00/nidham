@@ -8,7 +8,9 @@
  * `{ id, itemId, start, end?, minutes? }` — enough to show a stopwatch, not enough to
  * learn from. Each addition below carries the failure mode it prevents.
  *
- * Types and comments only. Nothing imports this yet; the timer is unbuilt.
+ * First used by the Risale reading timer (2026-12-08); the logic lives in
+ * `src/state/focusLog.ts`. Pausing is not built yet, so `pausedMs` and `interruptions`
+ * are written as 0.
  *
  * ## The running-entry convention (borrowed from Toggl Track API v9 `time_entries`)
  *
@@ -127,6 +129,13 @@ export interface FocusSession {
    * An item with no timed session at all yields no observation. That is not a zero.
    */
   outcome?: FocusOutcome;
+
+  /**
+   * Pages read in this session, for readings (Risale, Qur'an, Hizb). Written at stop.
+   * Minutes per page = Σ focusedMin / Σ pages over finished sessions, so each session is a
+   * real measurement on its own, even when the day's portion is still open.
+   */
+  pages?: number | null;
 
   /**
    * Accumulated paused milliseconds. `0` when the session was never paused.

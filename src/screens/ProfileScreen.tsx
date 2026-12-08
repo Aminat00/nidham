@@ -5,7 +5,7 @@
  * never gated on auth — signing in simply turns on cloud sync.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { amiri, colors, ff, fs, radius, space } from '../theme/tokens';
@@ -19,6 +19,11 @@ import { BackButton } from '../components/BackButton';
 import { Dropdown } from '../components/Dropdown';
 import { CALC_METHODS } from '../data/prayerTimes';
 import type { Lang } from '../i18n/strings';
+import { useClock } from '../state/clock';
+import { loadLocalBackups, loadState, type StoredBackup } from '../state/persistence';
+import { runBackup } from '../data/backupsRepo';
+
+const LOCALE: Record<Lang, string> = { en: 'en-US', tr: 'tr-TR', ar: 'ar-SA' };
 
 const T: Record<Lang, Record<string, string>> = {
   en: {
@@ -32,6 +37,8 @@ const T: Record<Lang, Record<string, string>> = {
     localOnly: 'Cloud sync isn’t set up — Nidham is running locally on this device.',
     prayerTimes: 'Prayer times', method: 'Calculation method',
     reset: 'Reset all data', resetConfirm: 'Tap again to start fresh',
+    backup: 'Backup', lastBackup: 'Last copy', noBackup: 'No copy yet', nothingSaved: 'Nothing saved yet',
+    phoneCloud: 'on this phone and in the cloud', phoneOnly: 'on this phone only', backupNow: 'Back up now',
   },
   tr: {
     profile: 'Profil', close: 'Kapat',
@@ -44,6 +51,8 @@ const T: Record<Lang, Record<string, string>> = {
     localOnly: 'Bulut eşitleme kurulu değil — Nidham bu cihazda yerel çalışıyor.',
     prayerTimes: 'Namaz vakitleri', method: 'Hesaplama yöntemi',
     reset: 'Tüm verileri sıfırla', resetConfirm: 'Sıfırdan başlamak için tekrar dokun',
+    backup: 'Yedek', lastBackup: 'Son kopya', noBackup: 'Henüz kopya yok', nothingSaved: 'Henüz kayıtlı veri yok',
+    phoneCloud: 'bu telefonda ve bulutta', phoneOnly: 'yalnızca bu telefonda', backupNow: 'Şimdi yedekle',
   },
   ar: {
     profile: 'الملف', close: 'إغلاق',
@@ -56,6 +65,8 @@ const T: Record<Lang, Record<string, string>> = {
     localOnly: 'المزامنة السحابية غير مُهيّأة — يعمل نِظام محليًا على هذا الجهاز.',
     prayerTimes: 'أوقات الصلاة', method: 'طريقة الحساب',
     reset: 'إعادة تعيين كل البيانات', resetConfirm: 'اضغط مرة أخرى للبدء من جديد',
+    backup: 'النسخ الاحتياطي', lastBackup: 'آخر نسخة', noBackup: 'لا توجد نسخة بعد', nothingSaved: 'لا بيانات محفوظة بعد',
+    phoneCloud: 'على هذا الهاتف وفي السحابة', phoneOnly: 'على هذا الهاتف فقط', backupNow: 'انسخ الآن',
   },
 };
 
@@ -65,6 +76,22 @@ export function ProfileScreen({ onClose, gate = false }: { onClose?: () => void;
   const { method, setMethod } = useSettings();
   const { resetData } = useStore();
   const t = T[lang];
+
+  const { nowISO } = useClock();
+  const userId = user?.id ?? null;
+  const [lastBackup, setLastBackup] = useState<StoredBackup | null>(null);
+  const [backingUp, setBackingUp] = useState(false);
+  const [backupMsg, setBackupMsg] = useState<string | null>(null);
+  useEffect(() => {
+    loadLocalBackups(userId).then((list) => setLastBackup(list[0] ?? null));
+  }, [userId]);
+  const backupNow = async () => {
+    setBackingUp(true);
+    const state = await loadState(userId);
+    if (state) setLastBackup(await runBackup(state, userId, nowISO()));
+    else setBackupMsg(t.nothingSaved);
+    setBackingUp(false);
+  };
 
   const [confirmReset, setConfirmReset] = useState(false);
   const doReset = () => {
@@ -175,6 +202,24 @@ export function ProfileScreen({ onClose, gate = false }: { onClose?: () => void;
           </View>
         </View>
 
+        {/* Backup — the safety net: when the last copy was made and where it lives. */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionLabel, { textAlign: textStart(isRTL) }]}>{t.backup.toUpperCase()}</Text>
+          <Text style={[styles.sectionSub, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}>
+            {lastBackup
+              ? `${t.lastBackup}: ${new Date(lastBackup.backup.createdAt).toLocaleString(LOCALE[lang], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
+              : backupMsg ?? t.noBackup}
+          </Text>
+          {lastBackup && (
+            <Text style={[styles.backupWhere, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}>
+              {lastBackup.cloud ? t.phoneCloud : t.phoneOnly}
+            </Text>
+          )}
+          <Pressable onPress={backupNow} disabled={backingUp} style={[styles.backupButton, backingUp && styles.buttonBusy]} accessibilityRole="button">
+            {backingUp ? <ActivityIndicator color={colors.green} /> : <Text style={styles.backupButtonText}>{t.backupNow}</Text>}
+          </Pressable>
+        </View>
+
         {/* Reset all data — hidden for now (kept in code, not surfaced in the UI). */}
       </View>
     </SafeAreaView>
@@ -214,6 +259,9 @@ const styles = StyleSheet.create({
   sectionLabel: { fontSize: fs(11), fontFamily: ff('700'), color: colors.muted2, letterSpacing: 0.7 },
   sectionSub: { fontSize: fs(13.5), fontFamily: ff('600'), color: colors.ink },
   methodWrap: { marginTop: 8 },
+  backupWhere: { fontSize: fs(12.5), fontFamily: ff('500'), color: colors.muted },
+  backupButton: { marginTop: 10, alignSelf: 'flex-start', borderWidth: 1, borderColor: colors.border, borderRadius: radius.inner, paddingVertical: 11, paddingHorizontal: 18, minWidth: 140, alignItems: 'center' },
+  backupButtonText: { fontSize: fs(14), fontFamily: ff('700'), color: colors.green },
   resetButton: { marginTop: 26, alignItems: 'center', paddingVertical: 10 },
   resetText: { fontSize: fs(13), fontFamily: ff('600'), color: colors.muted2 },
   resetTextConfirm: { color: colors.rust, fontFamily: ff('700') },

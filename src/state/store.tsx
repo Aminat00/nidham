@@ -28,6 +28,7 @@ import { loadState, saveState, clearState, PersistedState } from './persistence'
 import { usePrayerTimes } from '../data/PrayerTimesContext';
 import { useAuth } from './auth';
 import { fetchAll, saveAll, deleteAll, deleteItems } from '../data/itemsRepo';
+import { backupIfDue } from '../data/backupsRepo';
 import { addMinutes, windowBaseTime, suggestCurrentWindow, scheduledFields, captureTaskToItem, isLoadBearing, pushedToTomorrow, isOnDay, type Times } from './schedule';
 import type { CaptureTask } from '../agent/captureContract';
 import { SEED_CURSORS, advance, segTotal, type CursorKey, type CursorPos, type AwradKey, type ReadingEntry } from '../data/ibadah';
@@ -188,6 +189,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const byId: Record<string, Item> = {};
       for (const it of items) byId[it.id] = it;
       if (persisted) {
+        // Safety net: a copy of the data as it was when the app opened, once a day.
+        void backupIfDue(persisted, userId, today, nowISO());
         for (const id of Object.keys(persisted.overrides)) {
           const base = byId[id];
           if (!base) continue;
