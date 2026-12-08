@@ -1,0 +1,52 @@
+/**
+ * The focus log: start / stop a timed session and learn from finished ones. Pure.
+ * Follows the running-entry convention in `src/types/focus.ts`: a session is running while
+ * `stoppedAt` is null, and elapsed time is always computed from `startedAt`.
+ */
+
+import type { FocusOutcome, FocusSession } from '../types/focus';
+import type { Window } from '../types/item';
+
+/** Longer than this is a forgotten timer or a clock jump, not time spent. */
+const MAX_SESSION_MIN = 12 * 60;
+
+export function startSession(itemId: string, nowISO: string, window: Window, day: string, estimateMin: number | null): FocusSession {
+  return {
+    id: `${itemId}-${Date.parse(nowISO)}`,
+    itemId,
+    startedAt: nowISO,
+    stoppedAt: null,
+    estimateAtStart: estimateMin,
+    pausedMs: 0,
+    interruptions: 0,
+    window,
+    day,
+  };
+}
+
+/** Whole minutes since start, minus pauses. Can be negative if the clock went back. */
+export function elapsedMin(s: FocusSession, nowISO: string): number {
+  return Math.round((Date.parse(nowISO) - Date.parse(s.startedAt) - s.pausedMs) / 60_000);
+}
+
+export function stopSession(s: FocusSession, nowISO: string, pages: number | null, outcome: FocusOutcome): FocusSession {
+  const min = elapsedMin(s, nowISO);
+  const focusedMin = min >= 0 && min <= MAX_SESSION_MIN ? min : null;
+  return { ...s, stoppedAt: nowISO, focusedMin, pages, outcome };
+}
+
+export function runningSession(list: FocusSession[]): FocusSession | undefined {
+  return list.find((s) => !s.stoppedAt);
+}
+
+/** Real minutes per page for one reading, from finished sessions. Null until there is one. */
+export function minutesPerPage(list: FocusSession[], itemId: string): number | null {
+  let min = 0;
+  let pages = 0;
+  for (const s of list) {
+    if (s.itemId !== itemId || !s.stoppedAt || s.focusedMin == null || !s.pages || s.pages <= 0) continue;
+    min += s.focusedMin;
+    pages += s.pages;
+  }
+  return pages > 0 ? min / pages : null;
+}
