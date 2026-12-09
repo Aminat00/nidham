@@ -25,27 +25,27 @@ each section ends on the page before the next one starts.
 | Hülasat-ül Hülasa | 209–227 | 19 |
 | Dualar | 228–244 | 17 |
 
-Inside Dualar, a new du'a starts on page 233 ("Sübhâneke lâ uhsî senâen aleyk…") and the
-next one starts on page 238. So the tahajjud du'a Aminat named ("233 to 235, I think")
-probably runs 233–237. Not yet confirmed by her.
+The tahajjud du'a is pages 228–233 (Aminat, 2026-12-09).
 
-## The weekly round (Aminat, 2026-12-08)
+## The weekly round (Aminat, 2026-12-08; details 2026-12-09)
 
-Cevşen and Delâil-i Nur are read whole every day, the tahajjud du'a every night, and Yasin
-every morning (she starts her day with it), so they are taken out of the Hizbü'l-Hakaik
-round. The rest is finished in one week. Waqiah is read in the evening; it is not in this book.
+Read on their own every day, so taken out of the round: Yasin (7–14, every morning), Mülk
+(26–28, before sleep), Cevşen (33–86, 100 parts a day), Delâil-i Nur (113–133) and the
+tahajjud du'a (228–233, every night). Fetih stays in the round. Waqiah is read in the evening
+from the mushaf (p. 534–537); it is not in this book.
 
-242 pages − 54 (Cevşen) − 21 (Delâil) − 5 (du'a 233–237) − 8 (Yasin) = **154 pages, 22 a day**.
+242 pages − 8 − 3 − 54 − 21 − 6 = **150 pages**: 22 a day for the first three days, 21 after.
+Day 1 is Monday (`HIZB_ROUND_START_WEEKDAY` in `src/data/wird.ts`, her value, easy to change).
+`wird.test.ts` checks the app against this table.
 
-| Day | Pages |
-|---|---|
-| 1 | 3–6, 15–32 |
-| 2 | 87–108 |
-| 3 | 109–112, 134–151 |
-| 4 | 152–173 |
-| 5 | 174–195 |
-| 6 | 196–217 |
-| 7 | 218–232, 238–244 |
+| Day | Pages | Count |
+|---|---|---|
+| 1 (Mon) | 3–6, 15–25, 29–32, 87–89 | 22 |
+| 2 (Tue) | 90–111 | 22 |
+| 3 (Wed) | 112, 134–154 | 22 |
+| 4 (Thu) | 155–175 | 21 |
+| 5 (Fri) | 176–196 | 21 |
+| 6 (Sat) | 197–217 | 21 |
+| 7 (Sun) | 218–227, 234–244 | 21 |
 
-Open: whether Fetih and Mülk also come out of the round (the app has them as daily ticks
-too), and whether a day's portion should stop at a section end instead of an exact page.
+Open: whether a day's portion should stop at a section end instead of an exact page.

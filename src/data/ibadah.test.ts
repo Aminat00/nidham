@@ -108,4 +108,9 @@ describe('clipTodayAt', () => {
     expect(clipTodayAt(log, { seg: 0, page: 260 }, today)).toEqual([e(0, 250, 260), e(0, 100, 150, '2026-12-08'), other]);
     expect(clipTodayAt([e(0, 181, 200)], { seg: 2, page: 5 }, today)).toEqual([e(0, 181, 200)]);
   });
+
+  it("cuts the Qur'an too when its position moves back", () => {
+    const q: ReadingEntry = { date: today, key: 'khatm', from: 20, to: 30 };
+    expect(clipTodayAt([q], { seg: 0, page: 25 }, today, 'khatm')).toEqual([{ ...q, to: 25 }]);
+  });
 });

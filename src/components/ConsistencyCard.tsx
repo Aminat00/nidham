@@ -16,14 +16,18 @@ import { useStore } from '../state/store';
 import { ib, ibt } from '../i18n/ibadahStrings';
 import { digits, type Lang } from '../i18n/strings';
 import { addDays, weekdayIndex } from '../utils/dates';
-import { AWRAD_DEFS, QURAN_DEFS, RISALE_BOOKS, RISALE_TOTAL, type BinaryDef, type CursorKey, type ReadingEntry } from '../data/ibadah';
+import { AWRAD_DEFS, CURSOR_DEFS, CURSOR_ORDER, DAILY_ITEMS, QURAN_DEFS, RISALE_BOOKS, RISALE_TOTAL, type BinaryDef, type ReadingEntry } from '../data/ibadah';
+import { readingDoneOn } from '../data/wird';
 
 const WINDOW = 35;
 const GROUP_COLOR = { risale: colors.green, quran: '#6E947F', other: '#C7D6CD' } as const;
 type Group = keyof typeof GROUP_COLOR;
 const groupOf = (e: ReadingEntry): Group => (e.book !== undefined ? 'risale' : e.key === 'hizb' ? 'other' : 'quran');
 
-const heatColor = (v: number) => (v === 0 ? '#EFEBE1' : v <= 3 ? '#D3DED7' : v <= 5 ? '#A8C2B4' : v <= 7 ? '#6E947F' : v <= 9 ? '#43705C' : colors.green);
+const heatColor = (v: number) => {
+  const r = v / DAILY_ITEMS;
+  return v === 0 ? '#EFEBE1' : r <= 0.3 ? '#D3DED7' : r <= 0.5 ? '#A8C2B4' : r <= 0.7 ? '#6E947F' : r < 1 ? '#43705C' : colors.green;
+};
 const locOf = (lang: Lang) => (lang === 'ar' ? 'ar-SA' : lang === 'tr' ? 'tr-TR' : 'en-US');
 const noon = (iso: string) => new Date(`${iso}T12:00:00Z`);
 const WEEKDAYS: Record<Lang, string[]> = {
@@ -37,7 +41,7 @@ interface Day {
   entries: ReadingEntry[];
   quranDone: BinaryDef[];
   awrad: BinaryDef[];
-  v: number; // items done, 0–10
+  v: number; // items done, 0–DAILY_ITEMS
   kept: boolean;
   pp: number;
   risale: number;
@@ -57,13 +61,13 @@ export function ConsistencyCard() {
   const days: Day[] = [];
   for (let i = 0; i < WINDOW; i++) {
     const date = addDays(today, i - (WINDOW - 1));
-    const entries = readingLog.filter((e) => e.date === date);
-    const cursorKeys = new Set<CursorKey>(entries.map((e) => e.key));
+    // Cevşen is counted in parts, so its entries stay out of the page totals.
+    const entries = readingLog.filter((e) => e.date === date && CURSOR_DEFS[e.key]?.unit !== 'part');
     const quranDone = QURAN_DEFS.filter((a) => wirdDoneOn(a.key, date));
     const awrad = AWRAD_DEFS.filter((a) => wirdDoneOn(a.key, date));
-    const v = cursorKeys.size + quranDone.length + awrad.length; // out of 10
+    const v = CURSOR_ORDER.filter((k) => readingDoneOn(readingLog, k, date)).length + quranDone.length + awrad.length;
     const grp = (g: Group) => entries.reduce((a, e) => a + (groupOf(e) === g ? e.to - e.from : 0), 0);
-    days.push({ date, entries, quranDone, awrad, v, kept: v >= 1, pp: entries.reduce((a, e) => a + (e.to - e.from), 0), risale: grp('risale'), quran: grp('quran'), other: grp('other') });
+    days.push({ date, entries, quranDone, awrad, v, kept: v >= 1 || entries.length > 0, pp: entries.reduce((a, e) => a + (e.to - e.from), 0), risale: grp('risale'), quran: grp('quran'), other: grp('other') });
   }
 
   let streak = 0;

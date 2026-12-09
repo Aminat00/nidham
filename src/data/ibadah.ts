@@ -9,9 +9,10 @@
 
 import type { Window } from '../types/item';
 
-export type CursorKey = 'risale' | 'khatm' | 'hizb' | 'baqarah';
-/** Binary daily items — recited/done or not, tracked in the dated completion log. */
-export type AwradKey = 'fath' | 'yasin' | 'waqiah' | 'mulk' | 'dalail' | 'jawshan';
+export type CursorKey = 'risale' | 'khatm' | 'jawshan' | 'hizb' | 'baqarah';
+/** Binary daily items — recited/done or not, tracked in the dated completion log.
+ *  'fath' and 'jawshan' were ticks before 2026-12-09; their old ticks stay in the log. */
+export type AwradKey = 'fath' | 'yasin' | 'waqiah' | 'mulk' | 'dalail' | 'jawshan' | 'hizbRound' | 'tahajjudDua';
 
 /** Where a cursor currently is: a segment index (books, for Risale) + page within it. */
 export interface CursorPos {
@@ -58,7 +59,9 @@ export const RISALE_PER_DAY = 50;
 export type Cadence =
   | { kind: 'open' }
   | { kind: 'steady'; perDay: number }
-  | { kind: 'cycle'; periodDays: number };
+  | { kind: 'cycle'; periodDays: number }
+  /** The whole thing every day, from zero each day, read `step` at a sitting. */
+  | { kind: 'daily'; step: number };
 
 export interface CursorDef {
   key: CursorKey;
@@ -69,41 +72,52 @@ export interface CursorDef {
   cadence: Cadence;
   /** Risale is the one multi-book corpus; the rest are a single segment. */
   multiSeg?: boolean;
+  /** What is counted. Pages unless said otherwise; Cevşen counts its 100 parts. */
+  unit?: 'part';
 }
 
 export const CURSOR_DEFS: Record<CursorKey, CursorDef> = {
   risale: { key: 'risale', ar: 'نور', window: 'morning', total: 0, cadence: { kind: 'steady', perDay: RISALE_PER_DAY }, multiSeg: true },
-  khatm: { key: 'khatm', ar: 'قرآن', window: 'fajr', total: 604, cadence: { kind: 'steady', perDay: 6 } },
+  khatm: { key: 'khatm', ar: 'قرآن', window: 'fajr', total: 604, cadence: { kind: 'steady', perDay: 10 } },
+  // All 100 parts every day, about 20 after each prayer (2026-11-15, kept 2026-12-09).
+  jawshan: { key: 'jawshan', ar: 'جوشن', window: 'fajr', total: 100, cadence: { kind: 'daily', step: 20 }, unit: 'part' },
   hizb: { key: 'hizb', ar: 'حزب', window: 'fajr', total: 173, cadence: { kind: 'cycle', periodDays: 14 } },
   baqarah: { key: 'baqarah', ar: 'البقرة', window: 'fajr', total: 48, cadence: { kind: 'steady', perDay: 3 } },
 };
 
-export const CURSOR_ORDER: CursorKey[] = ['risale', 'khatm', 'hizb', 'baqarah'];
+/** On screen, in this order. The old 14-day Hizb cycle and Baqarah are off the screen
+ *  (2026-12-09: the Hizb is a weekly round of ticks now); their history stays saved. */
+export const CURSOR_ORDER: CursorKey[] = ['risale', 'khatm', 'jawshan'];
 
-/** window = the real prayer-anchored slot (for future Today placement); winKey = the pill label. */
-export interface BinaryDef { key: AwradKey; ar: string; window: Window; winKey: string }
+/** window = the real prayer-anchored slot (for future Today placement); winKey = the pill label.
+ *  `book` + `pages`: where it is read. The Hizb round's pages change by day (see wird.ts). */
+export interface BinaryDef { key: AwradKey; ar: string; window: Window; winKey: string; book?: 'hizb' | 'mushaf'; pages?: [number, number] }
 
-/** Daily Qurʾān — sūrahs recited each day. */
+/** Daily Qurʾān — sūrahs recited each day. Fetih is read in the Hizb round (2026-12-09). */
 export const QURAN_DEFS: BinaryDef[] = [
-  { key: 'fath', ar: 'الفتح', window: 'fajr', winKey: 'winFajr' },
-  { key: 'yasin', ar: 'يس', window: 'fajr', winKey: 'winFajr' },
-  { key: 'waqiah', ar: 'الواقعة', window: 'asr', winKey: 'winAsr' },
-  { key: 'mulk', ar: 'الملك', window: 'isha', winKey: 'winIsha' },
+  { key: 'yasin', ar: 'يس', window: 'fajr', winKey: 'winMorning', book: 'hizb', pages: [7, 14] },
+  { key: 'waqiah', ar: 'الواقعة', window: 'maghrib', winKey: 'winEvening', book: 'mushaf', pages: [534, 537] },
+  { key: 'mulk', ar: 'الملك', window: 'isha', winKey: 'winSleep', book: 'hizb', pages: [26, 28] },
 ];
 
-/** Daily awrād — the non-Qurʾān devotions. */
+/** Daily awrād — the non-Qurʾān devotions. Cevşen is a reading counted in parts (CURSOR_DEFS). */
 export const AWRAD_DEFS: BinaryDef[] = [
-  { key: 'dalail', ar: 'دلائل', window: 'asr', winKey: 'winAsr' },
-  { key: 'jawshan', ar: 'جوشن', window: 'isha', winKey: 'winIsha' },
+  { key: 'hizbRound', ar: 'حزب', window: 'fajr', winKey: 'winFajr', book: 'hizb' },
+  { key: 'dalail', ar: 'دلائل', window: 'asr', winKey: 'winAsr', book: 'hizb', pages: [113, 133] },
+  { key: 'tahajjudDua', ar: 'دعاء التهجد', window: 'isha', winKey: 'winTahajjud', book: 'hizb', pages: [228, 233] },
 ];
 
-/** All 6 binary items (Qurʾān + awrād) — for streak/heat intensity. */
+/** Every tick item on the screen (Qurʾān + awrād). */
 export const BINARY_DEFS: BinaryDef[] = [...QURAN_DEFS, ...AWRAD_DEFS];
+
+/** How many things there are to do in a day: the readings plus the ticks. */
+export const DAILY_ITEMS = CURSOR_ORDER.length + BINARY_DEFS.length;
 
 /** The user's real starting positions. Risale = Kastamonu Lâhikası (index 0), page 181 (2026-12-09). */
 export const SEED_CURSORS: Record<CursorKey, CursorPos> = {
   risale: { seg: 0, page: 181 },
   khatm: { seg: 0, page: 0 },
+  jawshan: { seg: 0, page: 0 },
   hizb: { seg: 0, page: 0 },
   baqarah: { seg: 0, page: 0 },
 };
@@ -136,6 +150,16 @@ export function fromOldRisaleOrder(pos: CursorPos, log: ReadingEntry[]): { pos: 
 }
 
 
+/**
+ * Where a reading stands on `today`. A daily reading (Cevşen) starts from zero each day, so
+ * its place is today's log entry, never yesterday's saved position.
+ */
+export function positionOn(key: CursorKey, cursors: Record<CursorKey, CursorPos>, log: ReadingEntry[], today: string): CursorPos {
+  if (CURSOR_DEFS[key].cadence.kind !== 'daily') return cursors[key];
+  const entry = log.find((e) => e.date === today && e.key === key);
+  return { seg: 0, page: entry ? entry.to : 0 };
+}
+
 /** The page count the input is bounded by for a cursor at a given position. */
 export function segTotal(key: CursorKey, pos: CursorPos): number {
   const def = CURSOR_DEFS[key];
@@ -147,7 +171,8 @@ export function suggestedTarget(key: CursorKey, pos: CursorPos): number | null {
   const def = CURSOR_DEFS[key];
   const total = segTotal(key, pos);
   if (def.cadence.kind === 'open') return null;
-  const perDay = def.cadence.kind === 'steady' ? def.cadence.perDay : Math.ceil(def.total / def.cadence.periodDays);
+  const c = def.cadence;
+  const perDay = c.kind === 'steady' ? c.perDay : c.kind === 'cycle' ? Math.ceil(def.total / c.periodDays) : c.step;
   return Math.min(total, pos.page + perDay);
 }
 
@@ -204,33 +229,34 @@ export function advanceBy(key: CursorKey, pos: CursorPos, pages: number): { pos:
   return { pos: cur, spans };
 }
 
-/**
- * Today's Risale portion. It is fixed for the day: it starts where the day's first logged
- * pages started (or at the current position if nothing is logged yet) and runs `perDay`
- * pages from there, across books.
- */
-/** Today's Risale entries cut back so none runs past `pos`. Moving the position back
- *  means those pages were not read, so today's count must agree with the position. */
-export function clipTodayAt(log: ReadingEntry[], pos: CursorPos, today: string): ReadingEntry[] {
+/** Today's entries of a page reading cut back so none runs past `pos`. Moving the position
+ *  back means those pages were not read, so today's count must agree with the position. */
+export function clipTodayAt(log: ReadingEntry[], pos: CursorPos, today: string, key: CursorKey = 'risale'): ReadingEntry[] {
   return log.flatMap((e) => {
-    if (e.date !== today || e.key !== 'risale' || (e.book ?? 0) < pos.seg) return [e];
+    if (e.date !== today || e.key !== key || (e.book ?? 0) < pos.seg) return [e];
     if ((e.book ?? 0) > pos.seg || e.from >= pos.page) return [];
     return [{ ...e, to: Math.min(e.to, pos.page) }];
   });
 }
 
+/**
+ * Today's portion of a page reading (Risale by default). It is fixed for the day: it starts where the day's first logged
+ * pages started (or at the current position if nothing is logged yet) and runs `perDay`
+ * pages from there, across books.
+ */
 export function todayPortion(
   log: ReadingEntry[],
   pos: CursorPos,
   today: string,
   perDay: number = RISALE_PER_DAY,
+  key: CursorKey = 'risale',
 ): { start: CursorPos; end: CursorPos; read: number; target: number } {
-  const todays = log.filter((e) => e.date === today && e.key === 'risale');
+  const todays = log.filter((e) => e.date === today && e.key === key);
   const read = todays.reduce((n, e) => n + (e.to - e.from), 0);
   let start = pos;
   for (const e of todays) {
     const at = { seg: e.book ?? 0, page: e.from };
     if (todays[0] === e || at.seg < start.seg || (at.seg === start.seg && at.page < start.page)) start = at;
   }
-  return { start, end: advanceBy('risale', start, perDay).pos, read, target: perDay };
+  return { start, end: advanceBy(key, start, perDay).pos, read, target: perDay };
 }

@@ -23,13 +23,17 @@ import {
   QURAN_DEFS,
   CURSOR_DEFS,
   CURSOR_ORDER,
+  DAILY_ITEMS,
   RISALE_BOOKS,
   RISALE_TOTAL,
+  positionOn,
   segTotal,
+  todayPortion,
   type BinaryDef,
   type CursorDef,
   type CursorKey,
 } from '../data/ibadah';
+import { dailyTarget, hizbDayOf, hizbRound, pagesText, readOn, readingDoneOn, type Pages } from '../data/wird';
 import type { Lang } from '../i18n/strings';
 import type { Window } from '../types/item';
 
@@ -41,8 +45,10 @@ const WIN_KEY: Partial<Record<Window, string>> = {
   isha: 'winIsha',
 };
 
-const paceOf = (def: CursorDef): number =>
-  def.cadence.kind === 'steady' ? def.cadence.perDay : def.cadence.kind === 'cycle' ? Math.ceil(def.total / def.cadence.periodDays) : 0;
+const paceOf = (def: CursorDef): number => {
+  const c = def.cadence;
+  return c.kind === 'steady' ? c.perDay : c.kind === 'cycle' ? Math.ceil(def.total / c.periodDays) : c.kind === 'daily' ? c.step : 0;
+};
 
 const locOf = (lang: Lang) => (lang === 'ar' ? 'ar-SA' : lang === 'tr' ? 'tr-TR' : 'en-US');
 
@@ -61,26 +67,42 @@ function hijriLine(lang: Lang): string {
 
 export function IbadahScreen() {
   const { lang, isRTL } = useI18n();
-  const { ibadahCursors, logReading, toggleWird, isWirdDone, isCursorLoggedToday, streakOf } = useStore();
+  const { ibadahCursors, readingLog, today, logReading, setCursor, toggleWird, isWirdDone, streakOf } = useStore();
+  // "Change position" for a page reading other than Risale (the Qur'an): which card is open, and its page.
+  const [moving, setMoving] = useState<CursorKey | null>(null);
+  const [moveText, setMoveText] = useState('');
 
   // The input is "pages read today" (a count added to the position), never an absolute
-  // page — so a small number can't rewind you. Pre-fills the day's suggested pace (0 once
-  // logged, or for an open-pace reading like Risale where you just type what you read).
-  const defaultCount = (k: CursorKey) => (isCursorLoggedToday(k) ? 0 : paceOf(CURSOR_DEFS[k]));
+  // page — so a small number can't rewind you. Pre-fills what is left of today's portion
+  // (one sitting's step for Cevşen), and 0 once the day's portion is read.
+  const defaultCount = (k: CursorKey) => {
+    const left = Math.max(0, dailyTarget(k) - readOn(readingLog, k, today));
+    return CURSOR_DEFS[k].cadence.kind === 'daily' ? Math.min(paceOf(CURSOR_DEFS[k]), left) : left;
+  };
   const [counts, setCounts] = useState<Record<string, number>>(() => Object.fromEntries(CURSOR_ORDER.map((k) => [k, defaultCount(k)])));
   const [showBooks, setShowBooks] = useState(false);
   // After a log (the position advances) reset the suggested counts.
   useEffect(() => {
     setCounts(Object.fromEntries(CURSOR_ORDER.map((k) => [k, defaultCount(k)])));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ibadahCursors]);
+  }, [ibadahCursors, readingLog, today]);
 
   const bookName = (i: number) => (lang === 'ar' ? RISALE_BOOKS[i]?.ar : RISALE_BOOKS[i]?.name) ?? '';
 
-  // One binary-wird row (shared by the Qurʾān + awrād sections): checkbox · name · streak · window.
+  // Where each tick item is read today: "Hizb p. 7–14"; the Hizb round adds its day of the week.
+  const roundDay = hizbDayOf(today);
+  const whereLine = (a: BinaryDef): string => {
+    const ranges: Pages[] | null = a.key === 'hizbRound' ? hizbRound()[roundDay] : a.pages ? [a.pages] : null;
+    if (!ranges) return '';
+    const where = `${ib(lang, a.book === 'mushaf' ? 'inMushaf' : 'inHizb')} ${digits(pagesText(ranges), lang)}`;
+    return a.key === 'hizbRound' ? `${ibt(lang, 'roundDay', { d: digits(roundDay + 1, lang) })} · ${where}` : where;
+  };
+
+  // One binary-wird row (shared by the Qurʾān + awrād sections): checkbox · name · pages · streak · window.
   const wirdRow = (a: BinaryDef, showBorder: boolean) => {
     const done = isWirdDone(a.key);
     const streak = streakOf(a.key);
+    const where = whereLine(a);
     return (
       <View key={a.key} style={[styles.awradRow, { flexDirection: row(isRTL) }, showBorder && styles.awradBorder]}>
         <Pressable onPress={() => toggleWird(a.key)} style={[styles.checkbox, done && styles.checkboxOn]} hitSlop={6}>{done ? <CheckIcon size={11} color={colors.white} /> : null}</Pressable>
@@ -89,6 +111,7 @@ export function IbadahScreen() {
             <Text style={[styles.awradName, done && styles.awradNameDone]}>{ib(lang, a.key)}</Text>
             <Text style={styles.awradArabic}>{a.ar}</Text>
           </View>
+          {where ? <Text style={[styles.awradWhere, { textAlign: textStart(isRTL) }]}>{where}</Text> : null}
           <Text style={[styles.awradStreak, { textAlign: textStart(isRTL) }]}>{streak > 0 ? `${digits(streak, lang)} ${ib(lang, 'streak')}` : ib(lang, 'noStreak')}</Text>
         </View>
         <Text style={styles.winPill}>{ib(lang, a.winKey)}</Text>
@@ -98,8 +121,8 @@ export function IbadahScreen() {
 
   const quranDone = QURAN_DEFS.filter((a) => isWirdDone(a.key)).length;
   const awradDone = AWRAD_DEFS.filter((a) => isWirdDone(a.key)).length;
-  const cursorsDone = CURSOR_ORDER.filter((k) => isCursorLoggedToday(k)).length;
-  const ibDone = quranDone + awradDone + cursorsDone; // out of 10
+  const cursorsDone = CURSOR_ORDER.filter((k) => readingDoneOn(readingLog, k, today)).length;
+  const ibDone = quranDone + awradDone + cursorsDone; // out of DAILY_ITEMS
 
   const setCount = (k: CursorKey, n: number, remaining: number) => setCounts((c) => ({ ...c, [k]: Math.max(0, Math.min(remaining, n)) }));
 
@@ -122,10 +145,10 @@ export function IbadahScreen() {
           <View style={styles.ringWrap}>
             <Svg width={54} height={54}>
               <Circle cx={27} cy={27} r={R} stroke={colors.border} strokeWidth={4} fill="none" />
-              <Circle cx={27} cy={27} r={R} stroke={colors.green} strokeWidth={4} fill="none" strokeDasharray={C} strokeDashoffset={C * (1 - ibDone / 10)} strokeLinecap="round" transform="rotate(-90 27 27)" />
+              <Circle cx={27} cy={27} r={R} stroke={colors.green} strokeWidth={4} fill="none" strokeDasharray={C} strokeDashoffset={C * (1 - ibDone / DAILY_ITEMS)} strokeLinecap="round" transform="rotate(-90 27 27)" />
             </Svg>
             <View style={styles.ringInner}>
-              <Text style={styles.ringNum}>{digits(ibDone, lang)}/{digits(10, lang)}</Text>
+              <Text style={styles.ringNum}>{digits(ibDone, lang)}/{digits(DAILY_ITEMS, lang)}</Text>
               <Text style={styles.ringWord}>{ib(lang, 'todayWord')}</Text>
             </View>
           </View>
@@ -140,10 +163,10 @@ export function IbadahScreen() {
         <View style={styles.cards}>
           {CURSOR_ORDER.map((key) => {
             const def = CURSOR_DEFS[key];
-            const pos = ibadahCursors[key];
+            const pos = positionOn(key, ibadahCursors, readingLog, today);
             const total = segTotal(key, pos);
             const pct = Math.min(100, Math.round((pos.page / total) * 100));
-            const logged = isCursorLoggedToday(key);
+            const logged = readingDoneOn(readingLog, key, today);
             const remaining = total - pos.page;
             const count = Math.min(remaining, counts[key] ?? 0);
             const pace = paceOf(def);
@@ -156,12 +179,12 @@ export function IbadahScreen() {
               spotSub = ibt(lang, 'bookOf', { n: digits(pos.seg + 1, lang), t: digits(RISALE_BOOKS.length, lang) }) + (pos.seg === RISALE_BOOKS.length - 1 ? ` · ${ib(lang, 'lastBook')}` : '');
             } else if (key === 'khatm') {
               const j = pos.page === 0 ? 1 : Math.min(30, Math.floor(pos.page / (604 / 30)) + 1);
+              const p = todayPortion(readingLog, pos, today, pace, 'khatm');
               spot = ibt(lang, 'juzOf', { j: digits(j, lang) });
-              spotSub = ibt(lang, 'khatmNo', { n: digits(1, lang) });
-            } else if (key === 'hizb') {
-              const d = pos.page === 0 ? 1 : Math.min(14, Math.ceil(pos.page / (173 / 14)));
-              spot = ibt(lang, 'dayOf', { d: digits(d, lang) });
-              spotSub = ib(lang, 'resetsLine');
+              spotSub = `${ibt(lang, 'todayPages', { a: digits(p.start.page, lang), b: digits(p.end.page, lang) })} · ${digits(p.read, lang)}/${digits(p.target, lang)}`;
+            } else if (def.cadence.kind === 'daily') {
+              spot = ibt(lang, 'partsDay', { n: digits(total, lang) });
+              spotSub = ib(lang, 'resetsDaily');
             } else {
               spot = ibt(lang, 'ppDay', { n: digits(pace, lang) });
               spotSub = ibt(lang, 'ppTotal', { n: digits(def.total, lang) });
@@ -253,11 +276,31 @@ export function IbadahScreen() {
                       <Pressable onPress={() => logReading(key, count)} style={[styles.logBtn, logged && count === 0 ? styles.logBtnDone : styles.logBtnActive]} accessibilityRole="button">
                         {logged && count === 0 ? <CheckIcon size={13} color={colors.green} /> : null}
                         <Text style={[styles.logText, { color: logged && count === 0 ? colors.green : colors.white }]}>
-                          {logged && count === 0 ? ib(lang, 'loggedBtn') : count > 0 ? `${ib(lang, 'logBtn')}  +${digits(count, lang)}` : ib(lang, 'logBtn')}
+                          {logged && count === 0 ? ib(lang, 'loggedBtn') : `${ib(lang, def.unit === 'part' ? 'logParts' : 'logPages')}${count > 0 ? `  +${digits(count, lang)}` : ''}`}
                         </Text>
                       </Pressable>
                     </View>
-                    <Text style={styles.targetLine}>{pace === 0 ? ib(lang, 'openPace') : ibt(lang, 'perDayAim', { n: digits(pace, lang) })}</Text>
+                    <View style={[styles.targetRow, { flexDirection: row(isRTL) }]}>
+                      <Text style={styles.targetLine}>{pace === 0 ? ib(lang, 'openPace') : ibt(lang, def.unit === 'part' ? 'partsAim' : 'perDayAim', { n: digits(pace, lang) })}</Text>
+                      {def.cadence.kind === 'steady' && moving !== key ? (
+                        <Pressable onPress={() => { setMoving(key); setMoveText(String(pos.page)); }} hitSlop={8} accessibilityRole="button">
+                          <Text style={styles.moveLink}>{ib(lang, 'changePos')}</Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                    {moving === key ? (
+                      <View style={[styles.logRow, { flexDirection: row(isRTL) }]}>
+                        <Text style={styles.targetLine}>{ib(lang, 'pageWord')}</Text>
+                        <TextInput value={moveText} onChangeText={setMoveText} inputMode="numeric" keyboardType="number-pad" style={styles.stepInput} selectTextOnFocus autoFocus />
+                        <Text style={styles.targetLine}>/ {digits(total, lang)}</Text>
+                        <Pressable onPress={() => { setCursor(key, { seg: 0, page: Math.min(total, parseInt(moveText.replace(/[^0-9]/g, '') || '0', 10)) }); setMoving(null); }} style={[styles.logBtn, styles.logBtnActive]} accessibilityRole="button">
+                          <Text style={[styles.logText, { color: colors.white }]}>{ib(lang, 'setPos')}</Text>
+                        </Pressable>
+                        <Pressable onPress={() => setMoving(null)} hitSlop={8} accessibilityRole="button">
+                          <Text style={styles.moveLink}>{ib(lang, 'cancel')}</Text>
+                        </Pressable>
+                      </View>
+                    ) : null}
                   </>
                 )}
               </View>
@@ -268,7 +311,7 @@ export function IbadahScreen() {
         {/* daily Qurʾān */}
         <View style={[styles.sectionHead, { flexDirection: row(isRTL) }]}>
           <Text style={styles.sectionTitle}>{ib(lang, 'quranTitle')}</Text>
-          <Text style={styles.sectionCount}>{digits(quranDone, lang)} / {digits(4, lang)}</Text>
+          <Text style={styles.sectionCount}>{digits(quranDone, lang)} / {digits(QURAN_DEFS.length, lang)}</Text>
         </View>
         <View style={styles.awradCard}>
           {QURAN_DEFS.map((a, i) => wirdRow(a, i < QURAN_DEFS.length - 1))}
@@ -277,7 +320,7 @@ export function IbadahScreen() {
         {/* daily awrād */}
         <View style={[styles.sectionHead, { flexDirection: row(isRTL) }]}>
           <Text style={styles.sectionTitle}>{ib(lang, 'awradTitle')}</Text>
-          <Text style={styles.sectionCount}>{digits(awradDone, lang)} / {digits(2, lang)}</Text>
+          <Text style={styles.sectionCount}>{digits(awradDone, lang)} / {digits(AWRAD_DEFS.length, lang)}</Text>
         </View>
         <View style={styles.awradCard}>
           {AWRAD_DEFS.map((a, i) => wirdRow(a, i < AWRAD_DEFS.length - 1))}
@@ -362,6 +405,8 @@ const styles = StyleSheet.create({
   logBtnDone: { backgroundColor: colors.tint },
   logText: { fontSize: fs(12.5), fontFamily: ff('700') },
   targetLine: { fontSize: fs(10.5), fontFamily: ff('500'), color: colors.faint },
+  targetRow: { alignItems: 'center', justifyContent: 'space-between', gap: 9 },
+  moveLink: { fontSize: fs(11), fontFamily: ff('600'), color: colors.green, textDecorationLine: 'underline' },
 
   awradCard: { backgroundColor: colors.white, borderWidth: 1, borderColor: CARD_BORDER, borderRadius: 18, paddingHorizontal: 15 },
   awradRow: { alignItems: 'center', gap: 12, paddingVertical: 12 },
@@ -373,5 +418,6 @@ const styles = StyleSheet.create({
   awradName: { fontSize: fs(13.5), fontFamily: ff('600'), color: colors.ink },
   awradNameDone: { color: '#AAA396', textDecorationLine: 'line-through' },
   awradArabic: { fontFamily: amiri(), fontSize: fs(13), color: colors.faint },
+  awradWhere: { fontSize: fs(11), fontFamily: ff('600'), color: colors.ink },
   awradStreak: { fontSize: fs(10.5), fontFamily: ff('500'), color: colors.faint },
 });

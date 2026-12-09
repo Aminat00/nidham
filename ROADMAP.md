@@ -40,7 +40,10 @@ in Profile, 7 kept on the phone, one per day in Supabase `backups`. Risale-i Nur
 50 pages a day through her 13-book plan ("Risalem II" on risaleoku.com, Kastamonu first), from page X
 to page Y, a reading timer that opens a full-screen focus view, minutes per page from timed readings,
 "Log pages" for reading done without the timer, "Change position", and "Capture a thought" inside the
-focus view (files a line to the Tasks backlog without leaving the reading).
+focus view (files a line to the Tasks backlog without leaving the reading). Daily wird (2026-12-09):
+Qur'an 10 pages a day with "Change position", Cevşen counted in parts (100 a day), and ticks with
+today's pages for Yasin, Waqiah, Mülk, Delâil-i Nur, the tahajjud du'a and the weekly Hizbü'l-Hakaik
+round (`src/data/wird.ts`).
 
 **Not right yet:** readings, ticks and timer sessions live on each device; only tasks sync to
 Supabase (plus the daily backup copy). Task sync was broken from 2026-07-24 to 2026-12-09 because two
@@ -53,30 +56,25 @@ Diyanet.
 - **1. Safety net** (2026-12-08, `d2d08bd`). `backup.test.ts` passes.
 - **Risale-i Nur part of the daily wird, with the reading timer** (2026-12-09). `ibadah.test.ts` and
   `focusLog.test.ts` pass. The timer is item 5's focus log, first used here.
+- **2. Daily wird** (2026-12-09). `wird.test.ts` passes. Her answers of 2026-12-09: Qur'an 10 pages a
+  day; Mülk daily and Fetih in the Hizb round; tahajjud du'a p. 228–233; Cevşen counted in parts.
+  The Hizb round starts on Monday (my default, hers to change). Fath, Baqarah and the old 14-day
+  Hizb cycle are off the screen; their history stays saved.
 - **Nidham on the phone** (built 2026-11-15 on branch `nidham-claude-account-dd9393ee`, brought here
   2026-12-09): `npm run apk`, and a reminder 15 minutes before each prayer. `reminders.test.ts` passes.
   Still to see: one reminder arriving on her phone with the app closed.
 
 ## Now
 
-**2. Daily wird (the rest).** The daily reading Aminat set on 2026-12-08, on the phone. Each item shows
-today's portion as "from page X to page Y" and a done mark. Risale-i Nur is done (see Done).
-- Hizbü'l-Hakaik: one round a week, 22 pages a day, skipping what she reads every day anyway
-  (Cevşen, Delâil-i Nur, Yasin, the tahajjud du'a). Page map: `docs/reference/hizbul-hakaik-pages.md`.
-- Cevşen and Delâil-i Nur: in full, every day.
-- The tahajjud du'a (Hizbü'l-Hakaik 233–237, to confirm with her): every night.
-- Yasin in the morning, Waqiah in the evening.
-- Qur'an: portion size still to decide with her.
-Replaces the old "Ibadah trackers check". Also open: Fetih and Mülk in or out of the Hizb round.
-Still on branch `nidham-claude-account-dd9393ee` (2026-11-15), not merged: her Nov 15 Ibadah list,
-Jawshan counted out of 100 parts a day, and ticks + readings + positions synced to Supabase
-(`user_state` table, migration `2026-11-15-user-state.sql` not run yet). Bring these in with this item;
-the 2026-12-08 decisions win where they differ.
-Risale page counts: Kastamonu Lâhikası (268) matches risaleoku.com; the other 12 are not checked yet
-(her plan says 5,228 pages in all, `src/data/ibadah.ts` adds up to 5,400).
-Done when: `wird.test.ts` passes — a week of Hizbü'l-Hakaik portions matches the page map's table
-exactly; a 50-page Risale portion that crosses a book's end continues in the next book; a daily
-item counts as done only on the day it was ticked.
+**2b. Readings and ticks in the cloud.** Left over from the 2026-11-15 branch
+(`nidham-claude-account-dd9393ee`, commit `2923f18`): ticks, readings and positions copied to
+Supabase (`user_state` table, migration `2026-11-15-user-state.sql` not run yet) and merged on
+sign-in, so a new phone or an uninstall loses nothing. Its Ibadah list commits are replaced by
+item 2. Risale page counts: Kastamonu Lâhikası (268) matches risaleoku.com; the other 12 are not
+checked yet (her plan says 5,228 pages in all, `src/data/ibadah.ts` adds up to 5,400).
+Done when: `dayState.test.ts` passes — ticks from both sides are kept, reading entries from both
+sides are kept once, a position comes from whichever side logged last — and a tick made on the web
+shows on the phone.
 
 **3. Prayer times on the phone.** Before the reminders, because a reminder is only as right as its prayer time. `adhan-js` replaces the Aladhan website. Three separate
 settings: Hijri calendar, prayer-time method, Asr rule (Hanafi or standard). No default city:
