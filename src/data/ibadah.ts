@@ -108,6 +108,34 @@ export const SEED_CURSORS: Record<CursorKey, CursorPos> = {
   baqarah: { seg: 0, page: 0 },
 };
 
+/**
+ * The book order before 2026-12-09 (15 books, İşârât first). Index = old `seg`; value = the same
+ * book's index in RISALE_BOOKS, or -1 for Mesnevî-i Nûriye and Âsâ-yı Mûsâ, which left the plan.
+ */
+const OLD_TO_NEW = [3, 1, 2, 4, 0, 6, -1, 5, 7, 9, -1, 10, 8, 11, 12];
+const OLD_SEED: CursorPos = { seg: 14, page: 120 };
+
+/**
+ * Moves a Risale position and reading log saved under the old 15-book order onto her 13-book plan.
+ * A position still at the old seed was never set by her, so it becomes the new seed. Log entries for
+ * a book that left the plan keep their pages and lose only the book.
+ */
+export function fromOldRisaleOrder(pos: CursorPos, log: ReadingEntry[]): { pos: CursorPos; log: ReadingEntry[] } {
+  const seg = OLD_TO_NEW[pos.seg] ?? -1;
+  const untouched = pos.seg === OLD_SEED.seg && pos.page === OLD_SEED.page;
+  return {
+    pos: untouched || seg < 0 ? SEED_CURSORS.risale : { seg, page: pos.page },
+    log: log.map((e) => {
+      if (e.key !== 'risale' || e.book == null) return e;
+      const book = OLD_TO_NEW[e.book] ?? -1;
+      if (book >= 0) return { ...e, book };
+      const { book: _gone, ...rest } = e;
+      return rest;
+    }),
+  };
+}
+
+
 /** The page count the input is bounded by for a cursor at a given position. */
 export function segTotal(key: CursorKey, pos: CursorPos): number {
   const def = CURSOR_DEFS[key];

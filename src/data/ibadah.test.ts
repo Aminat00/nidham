@@ -1,4 +1,4 @@
-import { advanceBy, todayPortion, RISALE_BOOKS, type ReadingEntry } from './ibadah';
+import { advanceBy, todayPortion, fromOldRisaleOrder, RISALE_BOOKS, SEED_CURSORS, type ReadingEntry } from './ibadah';
 
 // Book 0 = Kastamonu Lâhikası (268 pp), book 1 = Sözler, book 12 = Muhâkemât (172 pp, the last).
 describe('advanceBy', () => {
@@ -63,5 +63,31 @@ describe('todayPortion', () => {
       { date: today, key: 'khatm', from: 10, to: 16 },
     ];
     expect(todayPortion(log, { seg: 0, page: 200 }, today)).toEqual({ start: { seg: 0, page: 200 }, end: { seg: 0, page: 250 }, read: 0, target: 50 });
+  });
+});
+
+describe('fromOldRisaleOrder', () => {
+  it('moves an old-order spot to the same book in her plan', () => {
+    // old 4 = Kastamonu Lâhikası, old 3 = Mektûbât
+    expect(fromOldRisaleOrder({ seg: 4, page: 150 }, []).pos).toEqual({ seg: 0, page: 150 });
+    expect(fromOldRisaleOrder({ seg: 3, page: 10 }, []).pos).toEqual({ seg: 4, page: 10 });
+  });
+
+  it('uses the new seed for a spot she never set, or a book that left the plan', () => {
+    expect(fromOldRisaleOrder({ seg: 14, page: 120 }, []).pos).toEqual(SEED_CURSORS.risale);
+    expect(fromOldRisaleOrder({ seg: 6, page: 10 }, []).pos).toEqual(SEED_CURSORS.risale); // Mesnevî
+  });
+
+  it('renumbers risale log entries and keeps every page', () => {
+    const log: ReadingEntry[] = [
+      { date: '2026-11-20', key: 'risale', book: 4, from: 100, to: 120 },
+      { date: '2026-11-19', key: 'risale', book: 10, from: 0, to: 20 },
+      { date: '2026-11-19', key: 'khatm', from: 10, to: 20 },
+    ];
+    expect(fromOldRisaleOrder({ seg: 4, page: 120 }, log).log).toEqual([
+      { date: '2026-11-20', key: 'risale', book: 0, from: 100, to: 120 },
+      { date: '2026-11-19', key: 'risale', from: 0, to: 20 },
+      { date: '2026-11-19', key: 'khatm', from: 10, to: 20 },
+    ]);
   });
 });

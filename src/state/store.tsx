@@ -33,7 +33,7 @@ import { startSession, stopSession, runningSession } from './focusLog';
 import type { FocusSession } from '../types/focus';
 import { addMinutes, windowBaseTime, suggestCurrentWindow, scheduledFields, captureTaskToItem, isLoadBearing, pushedToTomorrow, isOnDay, type Times } from './schedule';
 import type { CaptureTask } from '../agent/captureContract';
-import { RISALE_BOOKS, SEED_CURSORS, advanceBy, todayPortion, type CursorKey, type CursorPos, type AwradKey, type ReadingEntry } from '../data/ibadah';
+import { RISALE_BOOKS, SEED_CURSORS, advanceBy, fromOldRisaleOrder, todayPortion, type CursorKey, type CursorPos, type AwradKey, type ReadingEntry } from '../data/ibadah';
 
 /** Minimum "Nidham is scheduling…" duration — keeps the moment calm, never jumpy. */
 const MIN_THINKING_MS = 1500;
@@ -226,14 +226,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         for (const id of deleted) delete byId[id]; // keep deleted seed items gone
         setDeletedIds(deleted);
         setFeedIds(persisted.feedIds);
+        // The Risale book order changed 2026-12-09 (15 books to her 13-book plan). State saved before
+        // that has no focusSessions (the timer shipped in the same change), so it gets renumbered once.
+        const moved = persisted.focusSessions ? null : fromOldRisaleOrder(persisted.ibadahCursors?.risale ?? SEED_CURSORS.risale, persisted.readingLog ?? []);
         if (persisted.ibadahCursors) {
           const c = { ...SEED_CURSORS, ...persisted.ibadahCursors };
-          // ponytail: the book order changed 2026-12-09 (15 books to her 13-book plan). A saved Risale
-          // spot past the new list falls back to the seed; an in-range old spot is not remapped.
+          if (moved) c.risale = moved.pos;
           if (!RISALE_BOOKS[c.risale.seg]) c.risale = SEED_CURSORS.risale;
           setIbadahCursors(c);
         }
-        if (persisted.readingLog) setReadingLog(persisted.readingLog);
+        if (persisted.readingLog) setReadingLog(moved ? moved.log : persisted.readingLog);
         if (persisted.focusSessions) setFocusSessions(persisted.focusSessions);
       } else {
         setFeedIds(capturedIds);
