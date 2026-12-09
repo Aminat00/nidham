@@ -5,6 +5,7 @@
  */
 
 import type { Lang } from '../i18n/strings';
+import type { PrayerTimes } from '../agent/contract';
 
 export type PrayerKey = 'tahajjud' | 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha' | 'witr';
 
@@ -35,3 +36,30 @@ export function prayerScript(key: PrayerKey, lang: Lang): string | null {
 }
 
 export const TESBIHAT_ARABIC = 'تسبيحات';
+
+/** Minutes since midnight for an "HH:mm" string. */
+const toMin = (hm: string): number => {
+  const [h, m] = hm.split(':').map(Number);
+  return h * 60 + m;
+};
+
+/** How long Fajr stays "NOW" — after this it isn't the active prayer, only the window. */
+const FAJR_ACTIVE_MIN = 40;
+
+export type ActiveState = { mode: 'now' | 'next'; key: PrayerKey };
+
+/**
+ * What the NOW strip / timeline highlights at `nowMin` (minutes since local midnight).
+ * The latest daily prayer whose time has passed is "now"; before Fajr it wraps to ʿIshāʾ,
+ * except from `tahajjud` (the last third of the night) until Fajr, which is Tahajjud.
+ * Fajr is only "now" for FAJR_ACTIVE_MIN; after that the strip points ahead to Dhuhr.
+ */
+export function activePrayerAt(times: PrayerTimes, tahajjud: string | null, nowMin: number): ActiveState {
+  const order: PrayerKey[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+  let current: PrayerKey = 'isha'; // night wrap
+  for (const k of order) if (toMin(times[k as keyof PrayerTimes]) <= nowMin) current = k;
+  // ponytail: assumes the last third starts after midnight (true outside far-north summers).
+  if (tahajjud && nowMin < toMin(times.fajr) && nowMin >= toMin(tahajjud)) return { mode: 'now', key: 'tahajjud' };
+  if (current === 'fajr' && nowMin - toMin(times.fajr) > FAJR_ACTIVE_MIN) return { mode: 'next', key: 'dhuhr' };
+  return { mode: 'now', key: current };
+}

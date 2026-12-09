@@ -19,53 +19,14 @@ import { useStore } from '../state/store';
 import { isLoadBearing } from '../state/schedule';
 import { digits, t as fmt, WEEKDAYS, UI } from '../i18n/strings';
 import type { Lang } from '../i18n/strings';
-import { USER_NAME, PRAYER_TIMES } from '../data/demo';
+import { USER_NAME, PRAYER_TIMES, NIGHT_TIMES } from '../data/demo';
 import { usePrayerTimes } from '../data/PrayerTimesContext';
 import type { LivePrayerData } from '../data/prayerTimes';
 import { useAuth } from '../state/auth';
 import type { PrayerTimes } from '../agent/contract';
 
-/** Minutes since midnight for an "HH:mm" string. */
-function toMin(hm: string): number {
-  const [h, m] = hm.split(':').map(Number);
-  return h * 60 + m;
-}
-
-/**
- * The prayer whose window is active RIGHT NOW, from the real device clock: the
- * latest daily prayer whose time has passed. Before Fajr (night) it wraps to ʿIshāʾ,
- * whose window runs until Fajr.
- */
-function currentPrayerKey(times: PrayerTimes): PrayerKey {
-  const order: PrayerKey[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
-  const now = new Date();
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-  let current: PrayerKey = 'isha'; // night wrap
-  for (const k of order) if (toMin(times[k as keyof PrayerTimes]) <= nowMin) current = k;
-  return current;
-}
-
-/** How long Fajr stays "NOW" — after this it isn't the active prayer, only the window. */
-const FAJR_ACTIVE_MIN = 40;
-
-/**
- * What the NOW strip / timeline should highlight. Fajr is special: its window runs until
- * Dhuhr, but you can only pray it briefly, so after FAJR_ACTIVE_MIN it stops being "now"
- * and we point ahead to the next prayer (Dhuhr) instead. Every other prayer stays "now"
- * for its whole window.
- */
-type ActiveState = { mode: 'now' | 'next'; key: PrayerKey };
-function activePrayerState(times: PrayerTimes): ActiveState {
-  const current = currentPrayerKey(times);
-  const now = new Date();
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-  if (current === 'fajr' && nowMin - toMin(times.fajr) > FAJR_ACTIVE_MIN) {
-    return { mode: 'next', key: 'dhuhr' };
-  }
-  return { mode: 'now', key: current };
-}
 import { prayerKeyFromId, prayerName, prayerScript, tesbihatCardLabel, tesbihatScript } from '../utils/labels';
-import { PrayerKey } from '../data/prayers';
+import { PrayerKey, activePrayerAt } from '../data/prayers';
 import { dayDiff, weekdayIndex } from '../utils/dates';
 
 /* ------------------------------------------------------------------ pieces --- */
@@ -86,7 +47,7 @@ function NowStrip({ prayer, time, mode }: { prayer: Item; time: string; mode: 'n
           <Text style={styles.nowPrayer}>{prayerName(key, lang)}</Text>
           {script && <Text style={styles.scriptSm}>{script}</Text>}
         </View>
-        {isNow && (
+        {isNow && key !== 'tahajjud' && (
           <Text style={[styles.nowSub, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}>
             {fmt(strings.nowStripSub, { prayer: prayerName(key, lang) })}
           </Text>
@@ -338,7 +299,8 @@ export function TodayScreen({ onOpenProfile, onOpenTask }: { onOpenProfile: () =
   const witr = useMemo(() => dayItems.find((i) => i.id === 'p_witr'), [dayItems]);
 
   // Which prayer's window is active now — from the real clock + live/seed times.
-  const active = activePrayerState(live?.times ?? PRAYER_TIMES);
+  const clockNow = new Date();
+  const active = activePrayerAt(live?.times ?? PRAYER_TIMES, live?.tahajjud ?? NIGHT_TIMES.tahajjud, clockNow.getHours() * 60 + clockNow.getMinutes());
   const nowPrayer = prayers.find((p) => prayerKeyFromId(p.id) === active.key);
 
   // Greeting uses the signed-in name (first name), else the demo name.
