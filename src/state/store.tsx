@@ -32,7 +32,8 @@ import { backupIfDue } from '../data/backupsRepo';
 import { startSession, stopSession, runningSession } from './focusLog';
 import type { FocusSession } from '../types/focus';
 import { addMinutes, windowBaseTime, suggestCurrentWindow, scheduledFields, captureTaskToItem, isLoadBearing, pushedToTomorrow, isOnDay, type Times } from './schedule';
-import type { CaptureTask } from '../agent/captureContract';
+import type { CaptureTask, LogEntry } from '../agent/captureContract';
+import { applyLog, logPages, undoLog, type LogReceipt, type WirdState } from '../data/wirdLog';
 import { dailyTarget, readOn } from '../data/wird';
 import { RISALE_BOOKS, SEED_CURSORS, advanceBy, clipTodayAt, fromOldRisaleOrder, positionOn, todayPortion, type CursorKey, type CursorPos, type AwradKey, type ReadingEntry } from '../data/ibadah';
 import { mergeDayState } from '../data/dayState';
@@ -146,6 +147,12 @@ interface StoreValue {
   stopFocus: (done: boolean) => void;
   /** Throw away the running session (started by mistake). */
   discardReading: () => void;
+
+  /* ---- Say it, Nidham logs it ---- */
+  /** Write a spoken/typed log into the readings, ticks and timer log. Returns what Undo needs. */
+  logEntries: (entries: LogEntry[]) => LogReceipt;
+  /** Take back exactly what one `logEntries` wrote. */
+  undoLogEntries: (receipt: LogReceipt) => void;
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -464,20 +471,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // position — never an absolute page, so a small number can't rewind you. Today's entry
   // for this reading accumulates (its `from` stays where the day began).
   const logReading = useCallback((key: CursorKey, pagesRead: number) => {
-    const pos = positionOn(key, ibadahCursorsRef.current, readingLogRef.current, today);
-    if (!pos) return;
     // Risale runs on into the next book; each book read today gets its own entry.
-    const { pos: next, spans } = advanceBy(key, pos, pagesRead);
-    if (!spans.length) return; // already at the end
-    setReadingLog((log) => {
-      let out = log;
-      for (const sp of spans) {
-        const same = (e: ReadingEntry) => e.date === today && e.key === key && e.book === sp.book;
-        const todays = out.find(same);
-        out = [{ date: today, key, book: sp.book, from: todays ? todays.from : sp.from, to: sp.to }, ...out.filter((e) => !same(e))];
-      }
-      return out;
-    });
+    const r = logPages(ibadahCursorsRef.current, readingLogRef.current, key, pagesRead, today);
+    if (!r) return; // already at the end
+    const next = r.pos;
+    readingLogRef.current = r.log;
+    setReadingLog(r.log);
     ibadahCursorsRef.current = { ...ibadahCursorsRef.current, [key]: next };
     setIbadahCursors((prev) => ({ ...prev, [key]: next }));
     setCompletions((c) => { const n = new Set(c); n.add(`ib_${key}|${today}`); return n; });
@@ -527,6 +526,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       toggleDone(id);
     }
   }, [today, nowISO, toggleDone]);
+
+  // Say it, Nidham logs it: the readings, ticks and timer log as one state, read from and
+  // written back to the refs so two calls in a row each see the other's work.
+  const wirdState = (): WirdState => ({
+    cursors: ibadahCursorsRef.current,
+    readingLog: readingLogRef.current,
+    completions: completionsRef.current,
+    focusSessions: focusSessionsRef.current,
+  });
+  const commitWird = useCallback((s: WirdState) => {
+    ibadahCursorsRef.current = s.cursors;
+    readingLogRef.current = s.readingLog;
+    completionsRef.current = s.completions;
+    focusSessionsRef.current = s.focusSessions;
+    setIbadahCursors(s.cursors);
+    setReadingLog(s.readingLog);
+    setCompletions(s.completions);
+    setFocusSessions(s.focusSessions);
+  }, []);
+  const logEntries = useCallback((entries: LogEntry[]): LogReceipt => {
+    const { state, receipt } = applyLog(wirdState(), entries, today, nowISO(), suggestCurrentWindow(timesRef.current, new Date()));
+    commitWird(state);
+    return receipt;
+  }, [today, nowISO, commitWird]);
+  const undoLogEntries = useCallback((receipt: LogReceipt) => commitWird(undoLog(wirdState(), receipt)), [commitWird]);
 
   const toggleWird = useCallback((key: AwradKey) => {
     const k = `ib_${key}|${today}`;
@@ -828,6 +852,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       stopReading,
       stopFocus,
       discardReading,
+      logEntries,
+      undoLogEntries,
     }),
     [
       phase,
@@ -876,6 +902,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       stopReading,
       stopFocus,
       discardReading,
+      logEntries,
+      undoLogEntries,
     ],
   );
 

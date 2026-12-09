@@ -19,9 +19,22 @@ export interface CaptureTask {
   scheduleToday?: boolean;       // true ONLY when the user clearly said "today"/"tonight"
 }
 
+/** What a log sentence can name: readings (pages; parts for Cevşen) and daily ticks. */
+export const LOG_READINGS = ['risale', 'khatm', 'jawshan'] as const;
+export const LOG_TICKS = ['yasin', 'waqiah', 'mulk', 'dalail', 'tahajjudDua', 'hizbRound'] as const;
+export type LogKey = (typeof LOG_READINGS)[number] | (typeof LOG_TICKS)[number];
+
+/** One thing the user says they did. A reading without `amount` means "the rest of today's portion". */
+export interface LogEntry {
+  key: LogKey;
+  amount?: number;  // pages (Risale, Qur'an) or parts (Cevşen); ignored for ticks
+  minutes?: number; // how long it took, when said
+}
+
 export type CaptureResult =
   | { kind: 'task'; task: CaptureTask }
-  | { kind: 'route'; to: 'project' };
+  | { kind: 'route'; to: 'project' }
+  | { kind: 'log'; entries: LogEntry[] };
 
 /** Request body (app → agent) for a fresh capture. */
 export interface CapturePayload {

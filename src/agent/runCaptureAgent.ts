@@ -1,12 +1,14 @@
 /**
  * runCaptureAgent — the FIRST turn of a capture. Mirrors runProjectAgent's transport
  * (same env, 20s timeout, never throws). Classifies: a small thing → a clean task; a
- * project-sized goal → `route` (the app then hands it to the Project agent). On
- * unconfigured/failure it falls back to the local triage so capture always works offline.
+ * project-sized goal → `route` (the app then hands it to the Project agent); worship already
+ * done → `log`. On unconfigured/failure it falls back to the local triage so capture always
+ * works offline.
  */
 import type { CapturePayload, CaptureResult, CaptureTask } from './captureContract';
 import { CAPTURE_SYSTEM_PROMPT } from './captureSystemPrompt';
 import { triageCapture } from './triage';
+import { parseLogSentence, toLogEntries } from './logEntries';
 import { candidateObjects } from './unwrap';
 import type { Area } from '../types/item';
 
@@ -42,8 +44,8 @@ function localFallback(payload: CapturePayload, reason: string): CaptureResult {
   return { kind: 'task', task };
 }
 
-/** Narrow an unknown response (task branch OR project branch) into a CaptureResult. */
-function normalize(raw: unknown): CaptureResult | null {
+/** Narrow an unknown response (task, log, or project branch) into a CaptureResult. */
+export function normalize(raw: unknown): CaptureResult | null {
   for (const v of candidateObjects(raw)) {
     const kind = v.kind ?? (v.type as unknown); // project branch may use `type`
     if (kind === 'task' && v.task && typeof v.task === 'object') {
@@ -59,6 +61,10 @@ function normalize(raw: unknown): CaptureResult | null {
           scheduleToday: t.scheduleToday === true,
         } };
       }
+    }
+    if (kind === 'log') {
+      const entries = toLogEntries(v.entries);
+      if (entries.length) return { kind: 'log', entries };
     }
     // Any recognized non-task response means "it's a project" → hand off to the Project agent.
     // (Covers the new `route` and, for back-compat, an older `ask`/`plan` capture prompt.)
@@ -77,7 +83,8 @@ async function fetchWithTimeout(input: string, init: RequestInit): Promise<Respo
 async function callWebhook(payload: CapturePayload): Promise<CaptureResult> {
   const res = await fetchWithTimeout(URL, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...payload, agent: 'capture' }),
+    // The prompt lives in the app; n8n passes `system` on to the model.
+    body: JSON.stringify({ ...payload, agent: 'capture', system: CAPTURE_SYSTEM_PROMPT }),
   });
   if (!res.ok) throw new Error(`webhook HTTP ${res.status}`);
   const parsed = normalize(await res.json());
@@ -108,6 +115,9 @@ async function callDirect(payload: CapturePayload): Promise<CaptureResult> {
 }
 
 export async function runCaptureAgent(payload: CapturePayload): Promise<CaptureResult> {
+  // A plain log sentence needs no AI: logged at once, and still when the webhook is down.
+  const entries = parseLogSentence(payload.capture);
+  if (entries) return { kind: 'log', entries };
   if (!isCaptureAgentConfigured()) return localFallback(payload, `mode "${MODE}" not configured`);
   try {
     return MODE === 'direct' ? await callDirect(payload) : await callWebhook(payload);

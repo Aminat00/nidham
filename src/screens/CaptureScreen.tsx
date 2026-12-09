@@ -23,7 +23,10 @@ import { runProjectAgent } from '../agent/runProjectAgent';
 import { fallbackProjectTurn } from '../agent/projectFallback';
 import { runScheduleAgent } from '../agent/runScheduleAgent';
 import type { ConversationTurn } from '../agent/projectContract';
-import type { CaptureTask } from '../agent/captureContract';
+import type { CaptureTask, LogKey } from '../agent/captureContract';
+import type { LogReceipt } from '../data/wirdLog';
+import { ib, ibt } from '../i18n/ibadahStrings';
+import { digits, type Lang } from '../i18n/strings';
 import type { Window } from '../types/item';
 import { PRAYER_TIMES } from '../data/demo';
 import { useClock } from '../state/clock';
@@ -33,14 +36,33 @@ type Entry =
   | { kind: 'user'; text: string }
   | { kind: 'agent'; text: string }
   | { kind: 'task'; taskId: string; title: string; whenText: string }
-  | { kind: 'plan'; projectId: string; title: string; firstStep?: string };
+  | { kind: 'plan'; projectId: string; title: string; firstStep?: string }
+  | { kind: 'log'; receipt: LogReceipt; undone: boolean };
+
+/** The name shown for each log key (short where the Ibadah tab has a short one). */
+const LOG_NAME: Record<LogKey, string> = {
+  risale: 'gRisale', khatm: 'gQuran', jawshan: 'jawshanShort', yasin: 'yasinShort', waqiah: 'waqiahShort',
+  mulk: 'mulkShort', dalail: 'dalailShort', tahajjudDua: 'tahajjudDua', hizbRound: 'hizbRound',
+};
+
+/** "Risale-i Nur +30 pp · 25 min, Yāsīn ✓, Jawshan +40" — exactly what was written. */
+function logSummary(r: LogReceipt, lang: Lang): string {
+  return r.lines
+    .map((l) => {
+      const unit = l.key === 'jawshan' ? '' : ` ${ib(lang, 'pp')}`; // Cevşen counts parts
+      const what = l.amount != null ? `+${digits(l.amount, lang)}${unit}` : '✓';
+      const min = l.minutes ? ` · ${ibt(lang, 'minN', { n: digits(l.minutes, lang) })}` : '';
+      return `${ib(lang, LOG_NAME[l.key])} ${what}${min}`;
+    })
+    .join(lang === 'ar' ? '، ' : ', ');
+}
 
 /** Max answers before we force a plan (matches the agent's own cap). */
 const MAX_ANSWERS = 3;
 
 export function CaptureScreen({ onOpenProfile, onOpenProject, onOpenTask }: { onOpenProfile: () => void; onOpenProject: (id: string) => void; onOpenTask: (id: string) => void }) {
   const { strings, isRTL, lang } = useI18n();
-  const { addCaptureTask, createProject, scheduledItems, scheduleItem, getItem, today } = useStore();
+  const { addCaptureTask, createProject, scheduledItems, scheduleItem, getItem, today, logEntries, undoLogEntries } = useStore();
   const { nowISO } = useClock();
   const { live } = usePrayerTimes();
   const times = live?.times ?? PRAYER_TIMES;
@@ -142,7 +164,10 @@ export function CaptureScreen({ onOpenProfile, onOpenProject, onOpenTask }: { on
         context: buildContext(),
       });
 
-      if (res.kind === 'task') {
+      if (res.kind === 'log') {
+        const receipt = logEntries(res.entries);
+        setThread((t) => [...t, { kind: 'user', text: trimmed }, { kind: 'log', receipt, undone: false }]);
+      } else if (res.kind === 'task') {
         const id = addCaptureTask(res.task);
         const placedDay = await scheduleLooseTask(id, res.task);
         // Report the REAL outcome: today, the actual day it landed on, or parked in the backlog.
@@ -169,6 +194,13 @@ export function CaptureScreen({ onOpenProfile, onOpenProject, onOpenTask }: { on
     } finally {
       setBusy(false);
     }
+  };
+
+  const undoLog = (i: number) => {
+    const e = thread[i];
+    if (e?.kind !== 'log' || e.undone) return;
+    undoLogEntries(e.receipt);
+    setThread((t) => t.map((x, j) => (j === i ? { ...e, undone: true } : x)));
   };
 
   const interviewing = modeRef.current === 'interview';
@@ -211,6 +243,20 @@ export function CaptureScreen({ onOpenProfile, onOpenProject, onOpenTask }: { on
                 <View style={[styles.bubble, styles.agentBubble]}>
                   <Text style={[styles.bubbleText, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}>{e.text}</Text>
                 </View>
+              </View>
+            ) : e.kind === 'log' ? (
+              <View style={[styles.landed, { flexDirection: row(isRTL) }]}>
+                <View style={[styles.check, e.undone && styles.checkOff]}><CheckIcon size={12} color={colors.white} /></View>
+                <Text style={[styles.landedTitle, styles.landedBody, e.undone && styles.undone, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}>
+                  {logSummary(e.receipt, lang)}
+                </Text>
+                {e.undone ? (
+                  <Text style={styles.landedMeta}>{ib(lang, 'logUndone')}</Text>
+                ) : e.receipt.readings.length || e.receipt.ticks.length || e.receipt.sessionIds.length ? (
+                  <Pressable onPress={() => undoLog(i)} hitSlop={8} accessibilityRole="button">
+                    <Text style={styles.undoText}>{strings.undo}</Text>
+                  </Pressable>
+                ) : null}
               </View>
             ) : e.kind === 'task' ? (
               <Pressable style={[styles.landed, { flexDirection: row(isRTL) }]} onPress={() => onOpenTask(e.taskId)} accessibilityRole="button">
@@ -272,6 +318,9 @@ const styles = StyleSheet.create({
   landedBody: { flex: 1, gap: 2 },
   landedTitle: { fontSize: fs(14), fontFamily: ff('600'), color: colors.ink },
   landedMeta: { fontSize: fs(11.5), fontFamily: ff('500'), color: colors.muted },
+  checkOff: { backgroundColor: colors.muted },
+  undone: { color: colors.muted, textDecorationLine: 'line-through' },
+  undoText: { fontSize: fs(12.5), fontFamily: ff('700'), color: colors.green },
   planCard: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.green, borderRadius: radius.cardLg, paddingHorizontal: 16, paddingVertical: 14, gap: 7 },
   planKicker: { fontSize: fs(10), fontFamily: ff('700'), color: colors.green, letterSpacing: 0.6 },
   planTitle: { fontSize: fs(16.5), fontFamily: ff('700'), color: colors.ink, letterSpacing: -0.2 },

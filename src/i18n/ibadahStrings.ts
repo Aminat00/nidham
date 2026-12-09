@@ -124,6 +124,9 @@ const T: Record<string, Triple> = {
   waqiahShort: ['al-Wāqiʿah', 'Vâkıa', 'الواقعة'],
   dalailShort: ['Dalāʾil', 'Delâil', 'دلائل'],
   jawshanShort: ['Jawshan', 'Cevşen', 'جوشن'],
+  // Say it, Nidham logs it
+  minN: ['{n} min', '{n} dk', '{n} د'],
+  logUndone: ['Undone', 'Geri alındı', 'تم التراجع'],
 };
 
 const idx = (lang: Lang) => (lang === 'tr' ? 1 : lang === 'ar' ? 2 : 0);
