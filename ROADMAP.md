@@ -45,8 +45,8 @@ Qur'an 10 pages a day with "Change position", Cevşen counted in parts (100 a da
 today's pages for Yasin, Waqiah, Mülk, Delâil-i Nur, the tahajjud du'a and the weekly Hizbü'l-Hakaik
 round (`src/data/wird.ts`).
 
-**Not right yet:** readings, ticks and timer sessions live on each device; only tasks sync to
-Supabase (plus the daily backup copy). Task sync was broken from 2026-07-24 to 2026-12-09 because two
+**Not right yet:** timer sessions live on each device (plus the daily backup copy); ticks,
+readings and positions sync through `user_state` since 2026-12-09. Task sync was broken from 2026-07-24 to 2026-12-09 because two
 column migrations were never run; fixed 2026-12-09. The day flips at midnight; prayer times come from a website with Istanbul
 as the fallback city; the date on screen follows the Saudi calendar while prayer times follow
 Diyanet.
@@ -68,8 +68,9 @@ Diyanet.
 
 **2b. Readings and ticks in the cloud.** Left over from the 2026-11-15 branch
 (`nidham-claude-account-dd9393ee`, commit `2923f18`): ticks, readings and positions copied to
-Supabase (`user_state` table, migration `2026-11-15-user-state.sql` not run yet) and merged on
-sign-in, so a new phone or an uninstall loses nothing. Its Ibadah list commits are replaced by
+Supabase (`user_state` table) and merged on sign-in, so a new phone or an uninstall loses nothing.
+Built 2026-12-09: brought over, migration run, a tick on the web reached the cloud and back.
+Still to see: the same on her phone. Its Ibadah list commits are replaced by
 item 2. Risale page counts: Kastamonu Lâhikası (268) matches risaleoku.com; the other 12 are not
 checked yet (her plan says 5,228 pages in all, `src/data/ibadah.ts` adds up to 5,400).
 Done when: `dayState.test.ts` passes — ticks from both sides are kept, reading entries from both

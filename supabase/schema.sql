@@ -66,6 +66,22 @@ drop policy if exists "items are self-owned" on public.items;
 create policy "items are self-owned" on public.items
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
+-- -------------------------------------------------------------- user_state ---
+-- The dated record outside `items`: every daily tick and the Ibadah tracker's bookmarks
+-- and reading log, as one row per user (src/data/dayState.ts merges it with the phone's).
+create table if not exists public.user_state (
+  user_id     uuid primary key references auth.users (id) on delete cascade,
+  data        jsonb not null default '{}'::jsonb,   -- { completions, ibadahCursors, readingLog }
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+alter table public.user_state enable row level security;
+
+drop policy if exists "user_state is self-owned" on public.user_state;
+create policy "user_state is self-owned" on public.user_state
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
 -- --------------------------------------------------------- updated_at touch ---
 create or replace function public.touch_updated_at()
 returns trigger language plpgsql as $$
@@ -81,6 +97,10 @@ create trigger items_touch before update on public.items
 
 drop trigger if exists profiles_touch on public.profiles;
 create trigger profiles_touch before update on public.profiles
+  for each row execute function public.touch_updated_at();
+
+drop trigger if exists user_state_touch on public.user_state;
+create trigger user_state_touch before update on public.user_state
   for each row execute function public.touch_updated_at();
 
 -- ------------------------------------------------ auto-create a profile row ---

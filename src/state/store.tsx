@@ -34,6 +34,8 @@ import type { FocusSession } from '../types/focus';
 import { addMinutes, windowBaseTime, suggestCurrentWindow, scheduledFields, captureTaskToItem, isLoadBearing, pushedToTomorrow, isOnDay, type Times } from './schedule';
 import type { CaptureTask } from '../agent/captureContract';
 import { RISALE_BOOKS, SEED_CURSORS, advanceBy, clipTodayAt, fromOldRisaleOrder, positionOn, todayPortion, type CursorKey, type CursorPos, type AwradKey, type ReadingEntry } from '../data/ibadah';
+import { mergeDayState } from '../data/dayState';
+import { fetchDayState, saveDayState, deleteDayState } from '../data/dayStateRepo';
 
 /** Minimum "Nidham is scheduling…" duration — keeps the moment calm, never jumpy. */
 const MIN_THINKING_MS = 1500;
@@ -182,6 +184,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const hydratedRef = useRef(false);
   const langInitRef = useRef(false);
   const cloudPulledRef = useRef<string | null>(null);
+  // Set once the cloud's ticks and readings have been merged in. Until then nothing is
+  // written to that backup, so a fresh install can never overwrite it with an empty record.
+  const dayStateReadyRef = useRef<string | null>(null);
   const cloudSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pullRetryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const completionsRef = useRef<Set<string>>(new Set());
@@ -289,6 +294,35 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         // Genuinely empty cloud (a real 200 with no rows) → first sign-in seeding.
         saveAll(userId, Object.values(itemsRef.current).filter(isSynced), feedIdsRef.current);
       }
+
+      // Ticks and the Ibadah tracker: merge the cloud's record with this phone's, so a
+      // reinstall or a second device keeps the whole history.
+      const ds = await fetchDayState(userId);
+      if (!alive) return;
+      if (!ds.ok) {
+        // eslint-disable-next-line no-console
+        console.warn('[store] ticks and readings are NOT backed up this session:', ds.message);
+        return;
+      }
+      const local = { completions: [...completionsRef.current], ibadahCursors: ibadahCursorsRef.current, readingLog: readingLogRef.current };
+      if (ds.state) {
+        const merged = mergeDayState(local, ds.state);
+        const done = new Set(merged.completions);
+        setCompletions(done);
+        setIbadahCursors({ ...SEED_CURSORS, ...merged.ibadahCursors });
+        setReadingLog(merged.readingLog);
+        // Today's prayers and tesbihat ticked on another device show as done here too.
+        setItemsById((prev) => {
+          const next = { ...prev };
+          for (const it of Object.values(prev)) {
+            if (DAYFLOW_CATS.has(it.category)) next[it.id] = { ...it, status: done.has(`${it.id}|${today}`) ? 'done' : 'pending' };
+          }
+          return next;
+        });
+      } else {
+        saveDayState(userId, local); // first backup from this phone
+      }
+      dayStateReadyRef.current = userId;
     })();
     return () => {
       alive = false;
@@ -343,6 +377,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (cloudSaveTimer.current) clearTimeout(cloudSaveTimer.current);
       cloudSaveTimer.current = setTimeout(() => {
         saveAll(userId, Object.values(itemsById).filter(isSynced), feedIds);
+        if (dayStateReadyRef.current === userId) saveDayState(userId, { completions: [...completions], ibadahCursors, readingLog });
       }, 600);
     }
   }, [itemsById, feedIds, deletedIds, completions, ibadahCursors, readingLog, focusSessions, userId]);
@@ -716,7 +751,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setPhase('idle');
     setLastPushedId(null);
     clearState(userId);
-    if (userId) deleteAll(userId);
+    if (userId) {
+      deleteAll(userId);
+      deleteDayState(userId);
+    }
   }, [lang, today, userId]);
 
   const feed = useMemo(
