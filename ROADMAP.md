@@ -7,7 +7,9 @@ Every plan and spec under `docs/` is reference material. If one of them disagree
 
 ## Three rules
 
-1. **One thing in Now.** Finish it before starting the next.
+1. **One thing in Now per session.** Since 2026-12-09 independent items may run at once, each in
+   its own Claude Code session and branch, as long as they touch different files. Sessions do not
+   edit this file; the main session updates it when their branch is merged, by Aminat's word.
 2. **Done means proven.** An item is done only when the test on its "Done when" line passes and the work is committed.
 3. **New ideas go to Not now first.** They move up only by a decision written here.
 
@@ -72,6 +74,14 @@ Diyanet.
   Still to see: one reminder arriving on her phone with the app closed.
 
 ## Now
+
+**Running in parallel (2026-12-09):** 6a, item 3, and the Risale page-count check below, each in
+its own session.
+
+**Risale page counts.** Kastamonu Lâhikası (268) matches risaleoku.com; the other 12 books in
+`RISALE_BOOKS` are not checked yet (her plan "Risalem II" says 5,228 pages in all, the app adds up
+to 5,400). Done when: every count matches the risaleoku.com reader and `ibadah.test.ts` checks the
+total.
 
 **6a. "Say it, Nidham logs it" (decided 2026-12-09).** The capture box, typed or spoken,
 understands log sentences ("Risale 30 pages in 25 minutes, Yasin done, Cevşen 40") and writes them
