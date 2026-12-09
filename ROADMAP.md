@@ -60,22 +60,28 @@ Diyanet.
   day; Mülk daily and Fetih in the Hizb round; tahajjud du'a p. 228–233; Cevşen counted in parts.
   The Hizb round starts on Monday (my default, hers to change). Fath, Baqarah and the old 14-day
   Hizb cycle are off the screen; their history stays saved.
+- **2b. Readings and ticks in the cloud** (2026-12-09, `0343c63`). `dayState.test.ts` passes; the
+  `user_state` table is live and a tick on the web reached the cloud and back. Still to see: the
+  same on her phone.
+- **5. Timer on every reading, tick and task** (2026-12-09, asked: "every ibadah is a task, every
+  task needs logging"). Start on the Qur'an and Cevşen cards, a play button on every wird tick, and
+  "Start timer" in task detail (project steps open it too). One focus screen for all; Stop asks pages
+  or parts for a reading, Done / Not finished for a tick or a task. `focusLog.test.ts` passes.
 - **Nidham on the phone** (built 2026-11-15 on branch `nidham-claude-account-dd9393ee`, brought here
   2026-12-09): `npm run apk`, and a reminder 15 minutes before each prayer. `reminders.test.ts` passes.
   Still to see: one reminder arriving on her phone with the app closed.
 
 ## Now
 
-**2b. Readings and ticks in the cloud.** Left over from the 2026-11-15 branch
-(`nidham-claude-account-dd9393ee`, commit `2923f18`): ticks, readings and positions copied to
-Supabase (`user_state` table) and merged on sign-in, so a new phone or an uninstall loses nothing.
-Built 2026-12-09: brought over, migration run, a tick on the web reached the cloud and back.
-Still to see: the same on her phone. Its Ibadah list commits are replaced by
-item 2. Risale page counts: Kastamonu Lâhikası (268) matches risaleoku.com; the other 12 are not
-checked yet (her plan says 5,228 pages in all, `src/data/ibadah.ts` adds up to 5,400).
-Done when: `dayState.test.ts` passes — ticks from both sides are kept, reading entries from both
-sides are kept once, a position comes from whichever side logged last — and a tick made on the web
-shows on the phone.
+**6a. "Say it, Nidham logs it" (decided 2026-12-09).** The capture box, typed or spoken,
+understands log sentences ("Risale 30 pages in 25 minutes, Yasin done, Cevşen 40") and writes them
+into the same log as the timer, with an Undo. The AI does the bookkeeping; she still says what she
+did. The prompt and contract live in the app (`src/agent/captureContract.ts`,
+`captureSystemPrompt.ts`); n8n only passes them on. Next after it, in her ranking: Done/Start
+buttons on the prayer reminders (with item 4), then an evening check-in of what is not logged.
+Done when: `runCaptureAgent.test.ts` passes — a log sentence becomes the right entries (pages for
+Risale and the Qur'an, parts for Cevşen, ticks for the rest, minutes when said) and a task
+sentence still becomes a task — and Undo removes exactly what was logged.
 
 **3. Prayer times on the phone.** Before the reminders, because a reminder is only as right as its prayer time. `adhan-js` replaces the Aladhan website. Three separate
 settings: Hijri calendar, prayer-time method, Asr rule (Hanafi or standard). No default city:
@@ -87,16 +93,6 @@ published table within 2 minutes.
 ("Hizbü'l-Hakaik p. 87–108"). Only the wird; other notifications stay parked. Android build.
 Done when: `reminders.test.ts` passes — for any day, the schedule has one reminder per wird item at
 its prayer's time — and Aminat has seen them arrive on her phone for one full day.
-
-**5. Reading timer for the other wird items (the focus log).** Built for Risale-i Nur on 2026-12-09.
- Start, focus, stop on a wird item; the app
-saves the minutes and the pages. That gives her real minutes per page, so the day's plan shows
-honest time. Follows ADR 0007: the timer never stops at the estimate, and a stop before the
-portion is done is saved as "at least X minutes". Shape: `src/types/focus.ts`. Tasks use the same
-log next.
-Done when: `focus.test.ts` passes — a session past its estimate is saved in full; a session
-stopped before the portion is done is saved as a lower bound; minutes per page comes from
-finished sessions only.
 
 **6. The Islamic day.** One function, `islamicDayOf(time)`, used everywhere. Today starts at
 Maghrib, then Isha, Fajr, Dhuhr, Asr. A switch date keeps every tick, streak and reading log

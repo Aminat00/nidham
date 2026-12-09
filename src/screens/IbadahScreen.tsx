@@ -15,7 +15,9 @@ import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../state/store';
 import { digits } from '../i18n/strings';
 import { ib, ibt } from '../i18n/ibadahStrings';
-import { CheckIcon, ChevronDownIcon, BookIcon } from '../components/Icons';
+import { CheckIcon, ChevronDownIcon, BookIcon, PlayIcon } from '../components/Icons';
+import { whereText } from '../components/focusParts';
+import { minutesOn, minutesPerPage } from '../state/focusLog';
 import { ConsistencyCard } from '../components/ConsistencyCard';
 import { RisaleToday } from '../components/RisaleToday';
 import {
@@ -33,7 +35,7 @@ import {
   type CursorDef,
   type CursorKey,
 } from '../data/ibadah';
-import { dailyTarget, hizbDayOf, hizbRound, pagesText, readOn, readingDoneOn, type Pages } from '../data/wird';
+import { dailyTarget, readOn, readingDoneOn } from '../data/wird';
 import type { Lang } from '../i18n/strings';
 import type { Window } from '../types/item';
 
@@ -67,7 +69,7 @@ function hijriLine(lang: Lang): string {
 
 export function IbadahScreen() {
   const { lang, isRTL } = useI18n();
-  const { ibadahCursors, readingLog, today, logReading, setCursor, toggleWird, isWirdDone, streakOf } = useStore();
+  const { ibadahCursors, readingLog, today, logReading, setCursor, toggleWird, isWirdDone, streakOf, focusSessions, startFocus } = useStore();
   // "Change position" for a page reading other than Risale (the Qur'an): which card is open, and its page.
   const [moving, setMoving] = useState<CursorKey | null>(null);
   const [moveText, setMoveText] = useState('');
@@ -89,13 +91,10 @@ export function IbadahScreen() {
 
   const bookName = (i: number) => (lang === 'ar' ? RISALE_BOOKS[i]?.ar : RISALE_BOOKS[i]?.name) ?? '';
 
-  // Where each tick item is read today: "Hizb p. 7–14"; the Hizb round adds its day of the week.
-  const roundDay = hizbDayOf(today);
+  // Where a tick is read today, plus the minutes timed on it today: "Hizb p. 7–14 · 12 min today".
   const whereLine = (a: BinaryDef): string => {
-    const ranges: Pages[] | null = a.key === 'hizbRound' ? hizbRound()[roundDay] : a.pages ? [a.pages] : null;
-    if (!ranges) return '';
-    const where = `${ib(lang, a.book === 'mushaf' ? 'inMushaf' : 'inHizb')} ${digits(pagesText(ranges), lang)}`;
-    return a.key === 'hizbRound' ? `${ibt(lang, 'roundDay', { d: digits(roundDay + 1, lang) })} · ${where}` : where;
+    const min = minutesOn(focusSessions, `ib_${a.key}`, today);
+    return [whereText(a, today, lang), min > 0 ? ibt(lang, 'minToday', { n: digits(min, lang) }) : ''].filter(Boolean).join(' · ');
   };
 
   // One binary-wird row (shared by the Qurʾān + awrād sections): checkbox · name · pages · streak · window.
@@ -115,6 +114,9 @@ export function IbadahScreen() {
           <Text style={[styles.awradStreak, { textAlign: textStart(isRTL) }]}>{streak > 0 ? `${digits(streak, lang)} ${ib(lang, 'streak')}` : ib(lang, 'noStreak')}</Text>
         </View>
         <Text style={styles.winPill}>{ib(lang, a.winKey)}</Text>
+        <Pressable onPress={() => startFocus(`ib_${a.key}`, null)} style={styles.playBtn} hitSlop={6} accessibilityRole="button" accessibilityLabel={ib(lang, 'startTimer')}>
+          <PlayIcon size={11} color={colors.green} />
+        </Pressable>
       </View>
     );
   };
@@ -260,6 +262,18 @@ export function IbadahScreen() {
                   <RisaleToday variant="inline" />
                 ) : (
                   <>
+                    <Pressable
+                      onPress={() => {
+                        const mpp = minutesPerPage(focusSessions, `ib_${key}`);
+                        const left = Math.max(0, dailyTarget(key) - readOn(readingLog, key, today));
+                        startFocus(`ib_${key}`, mpp && left ? Math.round(mpp * left) : null);
+                      }}
+                      style={[styles.startBtn, { flexDirection: row(isRTL) }]}
+                      accessibilityRole="button"
+                    >
+                      <PlayIcon size={11} color={colors.green} />
+                      <Text style={styles.startText}>{ib(lang, 'startTimer')}</Text>
+                    </Pressable>
                     {/* stepper + log */}
                     <View style={[styles.logRow, { flexDirection: row(isRTL) }]}>
                       <View style={[styles.stepper, { flexDirection: row(isRTL) }]}>
@@ -281,7 +295,10 @@ export function IbadahScreen() {
                       </Pressable>
                     </View>
                     <View style={[styles.targetRow, { flexDirection: row(isRTL) }]}>
-                      <Text style={styles.targetLine}>{pace === 0 ? ib(lang, 'openPace') : ibt(lang, def.unit === 'part' ? 'partsAim' : 'perDayAim', { n: digits(pace, lang) })}</Text>
+                      <Text style={styles.targetLine}>
+                        {pace === 0 ? ib(lang, 'openPace') : ibt(lang, def.unit === 'part' ? 'partsAim' : 'perDayAim', { n: digits(pace, lang) })}
+                        {minutesOn(focusSessions, `ib_${key}`, today) > 0 ? ` · ${ibt(lang, 'minToday', { n: digits(minutesOn(focusSessions, `ib_${key}`, today), lang) })}` : ''}
+                      </Text>
                       {def.cadence.kind === 'steady' && moving !== key ? (
                         <Pressable onPress={() => { setMoving(key); setMoveText(String(pos.page)); }} hitSlop={8} accessibilityRole="button">
                           <Text style={styles.moveLink}>{ib(lang, 'changePos')}</Text>
@@ -406,6 +423,9 @@ const styles = StyleSheet.create({
   logText: { fontSize: fs(12.5), fontFamily: ff('700') },
   targetLine: { fontSize: fs(10.5), fontFamily: ff('500'), color: colors.faint },
   targetRow: { alignItems: 'center', justifyContent: 'space-between', gap: 9 },
+  startBtn: { height: 38, borderRadius: 13, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center', gap: 7 },
+  startText: { fontSize: fs(12.5), fontFamily: ff('700'), color: colors.green },
+  playBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' },
   moveLink: { fontSize: fs(11), fontFamily: ff('600'), color: colors.green, textDecorationLine: 'underline' },
 
   awradCard: { backgroundColor: colors.white, borderWidth: 1, borderColor: CARD_BORDER, borderRadius: 18, paddingHorizontal: 15 },

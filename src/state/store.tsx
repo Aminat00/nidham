@@ -33,6 +33,7 @@ import { startSession, stopSession, runningSession } from './focusLog';
 import type { FocusSession } from '../types/focus';
 import { addMinutes, windowBaseTime, suggestCurrentWindow, scheduledFields, captureTaskToItem, isLoadBearing, pushedToTomorrow, isOnDay, type Times } from './schedule';
 import type { CaptureTask } from '../agent/captureContract';
+import { dailyTarget, readOn } from '../data/wird';
 import { RISALE_BOOKS, SEED_CURSORS, advanceBy, clipTodayAt, fromOldRisaleOrder, positionOn, todayPortion, type CursorKey, type CursorPos, type AwradKey, type ReadingEntry } from '../data/ibadah';
 import { mergeDayState } from '../data/dayState';
 import { fetchDayState, saveDayState, deleteDayState } from '../data/dayStateRepo';
@@ -137,8 +138,12 @@ interface StoreValue {
   focusSessions: FocusSession[];
   /** Start timing a reading. No-op while another session is running. */
   startReading: (key: CursorKey, estimateMin: number | null) => void;
+  /** Start timing anything: a task id, or `ib_<key>` for a reading or a wird tick. */
+  startFocus: (itemId: string, estimateMin: number | null) => void;
   /** Stop the running session and log the pages read in it. */
   stopReading: (pages: number) => void;
+  /** Stop the running session of a tick or a task; `done` ticks it / marks the task done. */
+  stopFocus: (done: boolean) => void;
   /** Throw away the running session (started by mistake). */
   discardReading: () => void;
 }
@@ -489,26 +494,39 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [today]);
 
-  const startReading = useCallback((key: CursorKey, estimateMin: number | null) => {
+  const startFocus = useCallback((itemId: string, estimateMin: number | null) => {
     setFocusSessions((list) =>
-      runningSession(list) ? list : [startSession(`ib_${key}`, nowISO(), suggestCurrentWindow(timesRef.current, new Date()), today, estimateMin), ...list],
+      runningSession(list) ? list : [startSession(itemId, nowISO(), suggestCurrentWindow(timesRef.current, new Date()), today, estimateMin), ...list],
     );
   }, [today, nowISO]);
+  const startReading = useCallback((key: CursorKey, estimateMin: number | null) => startFocus(`ib_${key}`, estimateMin), [startFocus]);
 
   const stopReading = useCallback((pages: number) => {
     const running = runningSession(focusSessionsRef.current);
     if (!running) return;
     const key = running.itemId.replace(/^ib_/, '') as CursorKey;
-    const pos = ibadahCursorsRef.current[key];
+    const pos = positionOn(key, ibadahCursorsRef.current, readingLogRef.current, today);
     // Pages actually moved (the corpus can end before the number typed).
     const read = pos ? advanceBy(key, pos, pages).spans.reduce((n, sp) => n + sp.to - sp.from, 0) : 0;
-    const portion = key === 'risale' && pos ? todayPortion(readingLogRef.current, pos, today) : null;
-    const outcome = portion && portion.read + read >= portion.target ? 'completed' : 'abandoned';
+    const outcome = readOn(readingLogRef.current, key, today) + read >= dailyTarget(key) ? 'completed' : 'abandoned';
     if (read > 0) logReading(key, read);
     setFocusSessions((list) => list.map((s) => (s.id === running.id ? stopSession(s, nowISO(), read, outcome) : s)));
   }, [today, nowISO, logReading]);
 
   const discardReading = useCallback(() => setFocusSessions((list) => list.filter((s) => s.stoppedAt)), []);
+
+  const stopFocus = useCallback((done: boolean) => {
+    const running = runningSession(focusSessionsRef.current);
+    if (!running) return;
+    setFocusSessions((list) => list.map((s) => (s.id === running.id ? stopSession(s, nowISO(), null, done ? 'completed' : 'abandoned') : s)));
+    if (!done) return;
+    const id = running.itemId;
+    if (id.startsWith('ib_')) {
+      setCompletions((c) => { const n = new Set(c); n.add(`${id}|${today}`); return n; });
+    } else if (itemsRef.current[id] && itemsRef.current[id].status !== 'done') {
+      toggleDone(id);
+    }
+  }, [today, nowISO, toggleDone]);
 
   const toggleWird = useCallback((key: AwradKey) => {
     const k = `ib_${key}|${today}`;
@@ -806,7 +824,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setCursor,
       focusSessions,
       startReading,
+      startFocus,
       stopReading,
+      stopFocus,
       discardReading,
     }),
     [
@@ -852,7 +872,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setCursor,
       focusSessions,
       startReading,
+      startFocus,
       stopReading,
+      stopFocus,
       discardReading,
     ],
   );

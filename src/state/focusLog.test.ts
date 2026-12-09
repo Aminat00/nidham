@@ -1,4 +1,4 @@
-import { startSession, stopSession, elapsedMin, runningSession, minutesPerPage } from './focusLog';
+import { startSession, stopSession, elapsedMin, runningSession, minutesPerPage, minutesOn } from './focusLog';
 import type { FocusSession } from '../types/focus';
 
 const at = (hhmm: string, day = '2026-12-08') => `${day}T${hhmm}:00+03:00`;
@@ -56,5 +56,30 @@ describe('minutesPerPage', () => {
 
   it('knows nothing until a session with pages is finished', () => {
     expect(minutesPerPage([s0], 'ib_risale')).toBeNull();
+  });
+});
+
+describe('any item can be timed (2026-12-09)', () => {
+  it('a session past its estimate is saved in full', () => {
+    const s = startSession('task-1', at('05:00'), 'fajr', '2026-12-09', 10);
+    expect(stopSession(s, at('05:40'), null, 'completed').focusedMin).toBe(40);
+  });
+
+  it('a session stopped before the end is saved as a lower bound', () => {
+    const s = startSession('ib_yasin', at('05:00'), 'fajr', '2026-12-09', null);
+    const stopped = stopSession(s, at('05:07'), null, 'abandoned');
+    expect(stopped.outcome).toBe('abandoned');
+    expect(stopped.focusedMin).toBe(7);
+  });
+
+  it('adds up minutes per item, per day or in all, finished sessions only', () => {
+    const a = stopSession(startSession('task-1', at('05:00'), 'fajr', '2026-12-09', null), at('05:20'), null, 'abandoned');
+    const b = stopSession(startSession('task-1', at('06:00'), 'fajr', '2026-12-10', null), at('06:15'), null, 'completed');
+    const running = startSession('task-1', at('07:00'), 'fajr', '2026-12-10', null);
+    const other = stopSession(startSession('ib_yasin', at('05:00'), 'fajr', '2026-12-09', null), at('05:09'), null, 'completed');
+    const list = [running, b, a, other];
+    expect(minutesOn(list, 'task-1')).toBe(35);
+    expect(minutesOn(list, 'task-1', '2026-12-10')).toBe(15);
+    expect(minutesOn(list, 'ib_yasin', '2026-12-09')).toBe(9);
   });
 });

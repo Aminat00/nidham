@@ -37,6 +37,11 @@ export function stopSession(s: FocusSession, nowISO: string, pages: number | nul
   return { ...s, stoppedAt: nowISO, focusedMin, pages, outcome };
 }
 
+/** Minutes logged on an item by finished sessions, on one day or in all. */
+export function minutesOn(list: FocusSession[], itemId: string, day?: string): number {
+  return list.reduce((n, s) => (s.itemId === itemId && s.stoppedAt && s.focusedMin && (!day || s.day === day) ? n + s.focusedMin : n), 0);
+}
+
 export function runningSession(list: FocusSession[]): FocusSession | undefined {
   return list.find((s) => !s.stoppedAt);
 }

@@ -4,16 +4,15 @@
  * from finished sessions. Start runs a focus session; Stop asks how many pages, then logs them.
  * Log pages records reading done without the timer (it adds no session, so it can't skew the pace).
  * Shown at the top of Today ('card') and inside the Ibadah Risale card ('inline').
- * While a Risale timer runs, `ReadingFocus` covers the whole app with the 'focus' variant:
+ * While a Risale timer runs, `FocusOverlay` (FocusView.tsx) covers the whole app with the 'focus' variant:
  * one screen, a live clock, and Stop / Discard as the only ways out (asked 2026-12-09, like Sunsama).
  * "Capture a thought" files a line straight to the Tasks backlog (no AI round-trip) so a passing
  * thought doesn't pull her out of the reading.
  */
 
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { amiri, colors, ff, fs, space } from '../theme/tokens';
+import { Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
+import { amiri, colors, ff, fs } from '../theme/tokens';
 import { row, textStart } from '../theme/rtl';
 import { useI18n } from '../i18n/I18nContext';
 import { useClock } from '../state/clock';
@@ -21,6 +20,7 @@ import { useStore } from '../state/store';
 import { digits } from '../i18n/strings';
 import { ib, ibt } from '../i18n/ibadahStrings';
 import { Dropdown } from './Dropdown';
+import { ThoughtCapture, clockSince } from './focusParts';
 import { RISALE_BOOKS, advanceBy, todayPortion, type CursorPos } from '../data/ibadah';
 import { elapsedMin, minutesPerPage, runningSession } from '../state/focusLog';
 
@@ -28,47 +28,15 @@ type Mode = 'idle' | 'stop' | 'move';
 
 const toInt = (t: string) => parseInt(t.replace(/[^0-9]/g, '') || '0', 10);
 
-/** "12:05" or "1:02:05" since the start. */
-function clockSince(startedAt: string): string {
-  const t = Math.max(0, Math.floor((Date.now() - Date.parse(startedAt)) / 1000));
-  const h = Math.floor(t / 3600);
-  const m = String(Math.floor((t % 3600) / 60)).padStart(2, '0');
-  const sec = String(t % 60).padStart(2, '0');
-  return h ? `${h}:${m}:${sec}` : `${m}:${sec}`;
-}
-
-/** Full-screen reading focus: shown only while a Risale timer runs. Mounted once, at the app root. */
-export function ReadingFocus() {
-  const { focusSessions } = useStore();
-  const insets = useSafeAreaInsets();
-  if (runningSession(focusSessions)?.itemId !== 'ib_risale') return null;
-  return (
-    // 'padding' on Android too: with edge-to-edge the window no longer shrinks for the keyboard,
-    // so the thought box and the pages box would sit under it. Scrolls on short screens.
-    <KeyboardAvoidingView behavior="padding" style={[StyleSheet.absoluteFill, styles.focusScreen, { paddingTop: insets.top }]}>
-      <ScrollView
-        contentContainerStyle={[styles.focusScroll, { paddingTop: 24, paddingBottom: insets.bottom + 24 }]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <RisaleToday variant="focus" />
-      </ScrollView>
-    </KeyboardAvoidingView>
-  );
-}
-
 export function RisaleToday({ variant = 'card', style }: { variant?: 'card' | 'inline' | 'focus'; style?: ViewStyle }) {
   const { lang, isRTL } = useI18n();
   const { today, nowISO } = useClock();
-  const { ibadahCursors, readingLog, focusSessions, logReading, startReading, stopReading, discardReading, setCursor, addCaptureTask } = useStore();
+  const { ibadahCursors, readingLog, focusSessions, logReading, startReading, stopReading, discardReading, setCursor } = useStore();
   const [mode, setMode] = useState<Mode>('idle');
   const [pagesText, setPagesText] = useState('');
   const [moveSeg, setMoveSeg] = useState(0);
   const [moveText, setMoveText] = useState('');
   const [, setTick] = useState(0);
-  const [thoughtOpen, setThoughtOpen] = useState(false);
-  const [thoughtText, setThoughtText] = useState('');
-  const [thoughtsSaved, setThoughtsSaved] = useState(0);
 
   const pos = ibadahCursors.risale;
   const portion = todayPortion(readingLog, pos, today);
@@ -110,16 +78,6 @@ export function RisaleToday({ variant = 'card', style }: { variant?: 'card' | 'i
     setMoveSeg(pos.seg);
     setMoveText(String(pos.page));
     setMode('move');
-  };
-
-  const saveThought = () => {
-    const title = thoughtText.trim();
-    if (title) {
-      addCaptureTask({ title, area: 'personal', category: 'task', urgency: 'someday', energy: 'light' });
-      setThoughtsSaved((n) => n + 1);
-    }
-    setThoughtText('');
-    setThoughtOpen(false);
   };
 
   const pages = toInt(pagesText);
@@ -184,35 +142,7 @@ export function RisaleToday({ variant = 'card', style }: { variant?: 'card' | 'i
               <Text style={styles.btnQuietText}>{ib(lang, 'discard')}</Text>
             </Pressable>
           </View>
-          {thoughtOpen ? (
-            <View style={styles.thought}>
-              <TextInput
-                value={thoughtText}
-                onChangeText={setThoughtText}
-                onSubmitEditing={saveThought}
-                placeholder={ib(lang, 'thoughtHint')}
-                placeholderTextColor={colors.muted2}
-                returnKeyType="done"
-                autoFocus
-                style={[styles.thoughtInput, { textAlign: textStart(isRTL) }]}
-              />
-              <View style={[styles.actions, styles.center, { flexDirection: row(isRTL) }]}>
-                <Pressable onPress={saveThought} style={[styles.btn, styles.btnPrimary]} accessibilityRole="button">
-                  <Text style={styles.btnPrimaryText}>{ib(lang, 'save')}</Text>
-                </Pressable>
-                <Pressable onPress={() => { setThoughtText(''); setThoughtOpen(false); }} style={[styles.btn, styles.btnQuiet]} accessibilityRole="button">
-                  <Text style={styles.btnQuietText}>{ib(lang, 'cancel')}</Text>
-                </Pressable>
-              </View>
-            </View>
-          ) : (
-            <View style={styles.thoughtRow}>
-              {thoughtsSaved > 0 ? <Text style={styles.meta}>{ibt(lang, 'thoughtsSaved', { n: digits(thoughtsSaved, lang) })}</Text> : null}
-              <Pressable onPress={() => setThoughtOpen(true)} hitSlop={8} accessibilityRole="button">
-                <Text style={styles.link}>{ib(lang, 'captureThought')}</Text>
-              </Pressable>
-            </View>
-          )}
+          <ThoughtCapture />
         </View>
       ) : reading ? (
         <View style={[styles.actions, { flexDirection: row(isRTL) }]}>
@@ -252,17 +182,11 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border2, borderRadius: 16, padding: 14, gap: 9 },
   inline: { gap: 9 },
   focus: { gap: 12 },
-  focusScreen: { backgroundColor: colors.cream },
-  focusScroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: space.screen },
   focusAr: { fontFamily: amiri(), fontSize: fs(22), color: colors.green, textAlign: 'center' },
   focusRun: { alignItems: 'center', gap: 22, paddingTop: 18 },
   clock: { fontSize: fs(58), fontFamily: ff('700'), color: colors.ink, letterSpacing: -1, fontVariant: ['tabular-nums'] },
   center: { justifyContent: 'center' },
   btnWide: { paddingHorizontal: 34 },
-  thought: { alignSelf: 'stretch', gap: 9 },
-  thoughtInput: { height: 42, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 12, fontFamily: ff('500'), fontSize: fs(14), color: colors.ink, backgroundColor: colors.card },
-  thoughtRow: { alignItems: 'center', gap: 4 },
-  link: { fontSize: fs(12.5), fontFamily: ff('600'), color: colors.green, textDecorationLine: 'underline' },
   head: { alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
   title: { flex: 1, fontSize: fs(14), fontFamily: ff('700'), color: colors.ink },
   count: { fontSize: fs(14), fontFamily: ff('700'), color: colors.green },

@@ -113,6 +113,13 @@ export const CheckIcon = ({ size = 11, color = colors.white, strokeWidth = 2.3 }
   </Svg>
 );
 
+/** Start a timer — a rounded play triangle (12 units). */
+export const PlayIcon = ({ size = 12, color = colors.green, strokeWidth = 1.8 }: IconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 12 12" fill={color} stroke={color} strokeWidth={strokeWidth} strokeLinejoin="round">
+    <Path d="M3.5 2.2v7.6L9.6 6z" />
+  </Svg>
+);
+
 /** Ibadah nav — an open book (path from Nidham.dc.html bottom bar). */
 export const BookIcon = ({ size = 22, color = colors.muted2, strokeWidth = 1.7 }: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 22 22" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">

@@ -8,7 +8,9 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronDownIcon, CheckIcon, FolderIcon } from '../components/Icons';
+import { ChevronDownIcon, CheckIcon, FolderIcon, PlayIcon } from '../components/Icons';
+import { ib, ibt } from '../i18n/ibadahStrings';
+import { minutesOn } from '../state/focusLog';
 import { BackButton } from '../components/BackButton';
 import { MonthCalendar } from '../components/MonthCalendar';
 import { amiri, colors, ff, fs, radius, space } from '../theme/tokens';
@@ -41,7 +43,8 @@ function toPick(w: Window): PickWindow {
 
 export function TaskDetailScreen({ taskId, onClose }: { taskId: string; onClose: () => void }) {
   const { strings, lang, isRTL } = useI18n();
-  const { getItem, scheduleItem, unschedule, deleteItem, toggleDone, renameItem, today } = useStore();
+  const { getItem, scheduleItem, unschedule, deleteItem, toggleDone, renameItem, today, focusSessions, startFocus } = useStore();
+  const logged = minutesOn(focusSessions, taskId);
   const { live } = usePrayerTimes();
   const times = live?.times ?? PRAYER_TIMES;
   const item = getItem(taskId);
@@ -229,6 +232,12 @@ export function TaskDetailScreen({ taskId, onClose }: { taskId: string; onClose:
           <Pressable onPress={handleSave} disabled={saveDisabled} style={[styles.primary, saveDisabled && styles.primaryDisabled]} accessibilityRole="button">
             <Text style={styles.primaryText}>{strings.saveChanges}</Text>
           </Pressable>
+          {/* timer: opens the full-screen focus view; minutes land on this task */}
+          <Pressable onPress={() => startFocus(taskId, item.estimateMin ?? null)} style={[styles.secondary, { flexDirection: row(isRTL) }]} accessibilityRole="button">
+            <PlayIcon size={12} color={colors.green} />
+            <Text style={styles.secondaryText}>{ib(lang, 'startTimer')}</Text>
+          </Pressable>
+          {logged > 0 ? <Text style={[styles.loggedLine, { textAlign: textStart(isRTL) }]}>{ibt(lang, 'minLogged', { n: digits(logged, lang) })}</Text> : null}
           <Pressable onPress={() => { toggleDone(taskId); onClose(); }} style={[styles.secondary, { flexDirection: row(isRTL) }]} accessibilityRole="button">
             <CheckIcon size={14} color={colors.green} />
             <Text style={styles.secondaryText}>{strings.markDone}</Text>
@@ -319,6 +328,7 @@ const styles = StyleSheet.create({
   primaryText: { color: colors.white, fontSize: fs(15), fontFamily: ff('700') },
   secondary: { backgroundColor: colors.white, borderWidth: 1.5, borderColor: colors.green, borderRadius: 16, paddingVertical: 14, alignItems: 'center', justifyContent: 'center', gap: 8 },
   secondaryText: { color: colors.green, fontSize: fs(14), fontFamily: ff('700') },
+  loggedLine: { fontSize: fs(12), fontFamily: ff('600'), color: colors.muted },
 
   destructiveRow: { alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 8 },
   destructiveDot: { width: 3, height: 3, borderRadius: 2, backgroundColor: colors.checkBorder },
