@@ -1,26 +1,56 @@
-import { advanceBy, todayPortion, clipTodayAt, fromOldRisaleOrder, RISALE_BOOKS, SEED_CURSORS, type ReadingEntry } from './ibadah';
+import { advanceBy, todayPortion, clipTodayAt, fromOldRisaleOrder, RISALE_BOOKS, RISALE_TOTAL, SEED_CURSORS, type ReadingEntry } from './ibadah';
 
-// Book 0 = Kastamonu Lâhikası (268 pp), book 1 = Sözler, book 12 = Muhâkemât (172 pp, the last).
+// Each book's last numbered page in the risaleoku.com reader, read 2026-12-09 (see
+// docs/reference/risale-page-counts.md). A position is a page inside a book, so a wrong count makes
+// "today p. X to p. Y" roll into the next book at the wrong page. Do not change a number without
+// re-reading the reader.
+describe('RISALE_BOOKS page counts', () => {
+  const PINNED: [string, number][] = [
+    ['Kastamonu Lâhikası', 254],
+    ['Sözler', 862],
+    ['Barla Lâhikası', 397],
+    ['İşârât-ül İ‘câz', 324],
+    ['Mektûbât', 575],
+    ['Emirdağ Lâhikası 1', 302],
+    ['Lem‘alar', 498],
+    ['İman ve Küfür Muvazeneleri', 208],
+    ['Şuâlar', 653],
+    ['Emirdağ Lâhikası 2', 257],
+    ['Tarihçe-i Hayât', 719],
+    ['Sikke-i Tasdîk-i Gaybî', 269],
+    ['Muhâkemât', 143],
+  ];
+
+  it('keeps the plan order and the page count of every book', () => {
+    expect(RISALE_BOOKS.map((b) => [b.name, b.pages])).toEqual(PINNED);
+  });
+
+  it('adds up to 5,461 pages', () => {
+    expect(RISALE_TOTAL).toBe(5461);
+  });
+});
+
+// Book 0 = Kastamonu Lâhikası (254 pp), book 1 = Sözler, book 12 = Muhâkemât (143 pp, the last).
 describe('advanceBy', () => {
   it('stays inside a book', () => {
-    expect(RISALE_BOOKS[0].pages).toBe(268);
+    expect(RISALE_BOOKS[0].pages).toBe(254);
     expect(RISALE_BOOKS[12].name).toBe('Muhâkemât');
     expect(advanceBy('risale', { seg: 0, page: 200 }, 50)).toEqual({ pos: { seg: 0, page: 250 }, spans: [{ book: 0, from: 200, to: 250 }] });
   });
 
   it('crosses into the next book', () => {
-    expect(advanceBy('risale', { seg: 0, page: 250 }, 50)).toEqual({
-      pos: { seg: 1, page: 32 },
-      spans: [{ book: 0, from: 250, to: 268 }, { book: 1, from: 0, to: 32 }],
+    expect(advanceBy('risale', { seg: 0, page: 240 }, 50)).toEqual({
+      pos: { seg: 1, page: 36 },
+      spans: [{ book: 0, from: 240, to: 254 }, { book: 1, from: 0, to: 36 }],
     });
   });
 
   it('lands on the start of the next book when a book ends exactly', () => {
-    expect(advanceBy('risale', { seg: 0, page: 218 }, 50)).toEqual({ pos: { seg: 1, page: 0 }, spans: [{ book: 0, from: 218, to: 268 }] });
+    expect(advanceBy('risale', { seg: 0, page: 204 }, 50)).toEqual({ pos: { seg: 1, page: 0 }, spans: [{ book: 0, from: 204, to: 254 }] });
   });
 
   it('stops at the end of the last book', () => {
-    expect(advanceBy('risale', { seg: 12, page: 160 }, 50)).toEqual({ pos: { seg: 12, page: 172 }, spans: [{ book: 12, from: 160, to: 172 }] });
+    expect(advanceBy('risale', { seg: 12, page: 100 }, 50)).toEqual({ pos: { seg: 12, page: 143 }, spans: [{ book: 12, from: 100, to: 143 }] });
   });
 
   it('reads nothing for zero or negative pages', () => {
@@ -52,9 +82,9 @@ describe('todayPortion', () => {
   it('counts a day that crossed into the next book', () => {
     const log: ReadingEntry[] = [
       { date: today, key: 'risale', book: 1, from: 0, to: 10 },
-      { date: today, key: 'risale', book: 0, from: 250, to: 268 },
+      { date: today, key: 'risale', book: 0, from: 240, to: 254 },
     ];
-    expect(todayPortion(log, { seg: 1, page: 10 }, today)).toEqual({ start: { seg: 0, page: 250 }, end: { seg: 1, page: 32 }, read: 28, target: 50 });
+    expect(todayPortion(log, { seg: 1, page: 10 }, today)).toEqual({ start: { seg: 0, page: 240 }, end: { seg: 1, page: 36 }, read: 24, target: 50 });
   });
 
   it('ignores other days and other readings', () => {

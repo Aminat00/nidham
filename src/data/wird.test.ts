@@ -35,9 +35,9 @@ describe("Hizbü'l-Hakaik weekly round", () => {
 
 describe('Risale portion across a book end', () => {
   it('a 50-page portion that crosses a book end continues in the next book', () => {
-    const p = todayPortion([], { seg: 0, page: 250 }, '2026-12-09');
-    expect(p.start).toEqual({ seg: 0, page: 250 });
-    expect(p.end).toEqual({ seg: 1, page: 32 }); // 18 pages left in Kastamonu, 32 in Sözler
+    const p = todayPortion([], { seg: 0, page: 240 }, '2026-12-09');
+    expect(p.start).toEqual({ seg: 0, page: 240 });
+    expect(p.end).toEqual({ seg: 1, page: 36 }); // 14 pages left in Kastamonu (254 pp), 36 in Sözler
   });
 });
 

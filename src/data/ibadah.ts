@@ -33,24 +33,26 @@ export interface ReadingEntry {
  * Her Risale-i Nur reading order: plan "Risalem II" on risaleoku.com (read 2026-12-09), 13 books,
  * 50 pages a day. Mesnevî-i Nûriye and Âsâ-yı Mûsâ are not in this plan. A cursor's `seg` is an
  * index into this list, so reordering it moves saved positions (see the guard in the store's hydrate).
+ * `pages` is each book's last numbered page in the risaleoku.com reader (read 2026-12-09, sources in
+ * docs/reference/risale-page-counts.md). The reader's first page is p. 4 (Muhâkemât: p. 5).
  */
 export const RISALE_BOOKS: { name: string; ar: string; pages: number }[] = [
-  { name: 'Kastamonu Lâhikası', ar: 'ملحق قسطموني', pages: 268 },
-  { name: 'Sözler', ar: 'الكلمات', pages: 792 },
-  { name: 'Barla Lâhikası', ar: 'ملحق بارلا', pages: 384 },
-  { name: 'İşârât-ül İ‘câz', ar: 'إشارات الإعجاز', pages: 231 },
-  { name: 'Mektûbât', ar: 'المكتوبات', pages: 524 },
-  { name: 'Emirdağ Lâhikası 1', ar: 'ملحق أميرداغ ١', pages: 288 },
-  { name: 'Lem‘alar', ar: 'اللمعات', pages: 450 },
-  { name: 'İman ve Küfür Muvazeneleri', ar: 'موازين الإيمان والكفر', pages: 268 },
-  { name: 'Şuâlar', ar: 'الشعاعات', pages: 764 },
-  { name: 'Emirdağ Lâhikası 2', ar: 'ملحق أميرداغ ٢', pages: 247 },
-  { name: 'Tarihçe-i Hayât', ar: 'سيرة حياة', pages: 741 },
-  { name: 'Sikke-i Tasdîk-i Gaybî', ar: 'سكة تصديق الغيبي', pages: 271 },
-  { name: 'Muhâkemât', ar: 'المحاكمات', pages: 172 },
+  { name: 'Kastamonu Lâhikası', ar: 'ملحق قسطموني', pages: 254 },
+  { name: 'Sözler', ar: 'الكلمات', pages: 862 },
+  { name: 'Barla Lâhikası', ar: 'ملحق بارلا', pages: 397 },
+  { name: 'İşârât-ül İ‘câz', ar: 'إشارات الإعجاز', pages: 324 },
+  { name: 'Mektûbât', ar: 'المكتوبات', pages: 575 },
+  { name: 'Emirdağ Lâhikası 1', ar: 'ملحق أميرداغ ١', pages: 302 },
+  { name: 'Lem‘alar', ar: 'اللمعات', pages: 498 },
+  { name: 'İman ve Küfür Muvazeneleri', ar: 'موازين الإيمان والكفر', pages: 208 },
+  { name: 'Şuâlar', ar: 'الشعاعات', pages: 653 },
+  { name: 'Emirdağ Lâhikası 2', ar: 'ملحق أميرداغ ٢', pages: 257 },
+  { name: 'Tarihçe-i Hayât', ar: 'سيرة حياة', pages: 719 },
+  { name: 'Sikke-i Tasdîk-i Gaybî', ar: 'سكة تصديق الغيبي', pages: 269 },
+  { name: 'Muhâkemât', ar: 'المحاكمات', pages: 143 },
 ];
 
-export const RISALE_TOTAL = RISALE_BOOKS.reduce((a, b) => a + b.pages, 0); // 5,400
+export const RISALE_TOTAL = RISALE_BOOKS.reduce((a, b) => a + b.pages, 0); // 5,461 (see docs/reference/risale-page-counts.md)
 
 /** Aminat's daily Risale-i Nur portion (decided 2026-12-08). */
 export const RISALE_PER_DAY = 50;
