@@ -18,6 +18,7 @@ import { LanguageToggle } from '../components/LanguageToggle';
 import { BackButton } from '../components/BackButton';
 import { Dropdown } from '../components/Dropdown';
 import { CALC_METHODS } from '../data/prayerTimes';
+import { usePrayerTimes } from '../data/PrayerTimesContext';
 import type { Lang } from '../i18n/strings';
 import { useClock } from '../state/clock';
 import { loadLocalBackups, loadState, type StoredBackup } from '../state/persistence';
@@ -36,6 +37,7 @@ const T: Record<Lang, Record<string, string>> = {
     signedIn: 'Signed in', syncing: 'Your day syncs to the cloud.', signOut: 'Sign out',
     localOnly: 'Cloud sync isn’t set up — Nidham is running locally on this device.',
     prayerTimes: 'Prayer times', method: 'Calculation method',
+    timesHere: 'Times for your location', timesFallback: 'Times for {city}: location is off or not found',
     reset: 'Reset all data', resetConfirm: 'Tap again to start fresh',
     backup: 'Backup', lastBackup: 'Last copy', noBackup: 'No copy yet', nothingSaved: 'Nothing saved yet',
     phoneCloud: 'on this phone and in the cloud', phoneOnly: 'on this phone only', backupNow: 'Back up now',
@@ -50,6 +52,7 @@ const T: Record<Lang, Record<string, string>> = {
     signedIn: 'Giriş yapıldı', syncing: 'Günün buluta eşitleniyor.', signOut: 'Çıkış yap',
     localOnly: 'Bulut eşitleme kurulu değil — Nidham bu cihazda yerel çalışıyor.',
     prayerTimes: 'Namaz vakitleri', method: 'Hesaplama yöntemi',
+    timesHere: 'Vakitler bulunduğun yere göre', timesFallback: 'Vakitler {city} için: konum kapalı ya da bulunamadı',
     reset: 'Tüm verileri sıfırla', resetConfirm: 'Sıfırdan başlamak için tekrar dokun',
     backup: 'Yedek', lastBackup: 'Son kopya', noBackup: 'Henüz kopya yok', nothingSaved: 'Henüz kayıtlı veri yok',
     phoneCloud: 'bu telefonda ve bulutta', phoneOnly: 'yalnızca bu telefonda', backupNow: 'Şimdi yedekle',
@@ -64,6 +67,7 @@ const T: Record<Lang, Record<string, string>> = {
     signedIn: 'تم تسجيل الدخول', syncing: 'يومك يُزامَن مع السحابة.', signOut: 'تسجيل الخروج',
     localOnly: 'المزامنة السحابية غير مُهيّأة — يعمل نِظام محليًا على هذا الجهاز.',
     prayerTimes: 'أوقات الصلاة', method: 'طريقة الحساب',
+    timesHere: 'الأوقات حسب موقعك', timesFallback: 'الأوقات لمدينة {city}: الموقع مغلق أو غير معروف',
     reset: 'إعادة تعيين كل البيانات', resetConfirm: 'اضغط مرة أخرى للبدء من جديد',
     backup: 'النسخ الاحتياطي', lastBackup: 'آخر نسخة', noBackup: 'لا توجد نسخة بعد', nothingSaved: 'لا بيانات محفوظة بعد',
     phoneCloud: 'على هذا الهاتف وفي السحابة', phoneOnly: 'على هذا الهاتف فقط', backupNow: 'انسخ الآن',
@@ -74,6 +78,7 @@ export function ProfileScreen({ onClose, gate = false }: { onClose?: () => void;
   const { lang, isRTL } = useI18n();
   const { configured, session, user, signIn, signUp, signOut } = useAuth();
   const { method, setMethod } = useSettings();
+  const { coords } = usePrayerTimes();
   const { resetData } = useStore();
   const t = T[lang];
 
@@ -200,6 +205,9 @@ export function ProfileScreen({ onClose, gate = false }: { onClose?: () => void;
           <View style={styles.methodWrap}>
             <Dropdown value={method} options={CALC_METHODS} onSelect={setMethod} />
           </View>
+          <Text style={[styles.backupWhere, { textAlign: textStart(isRTL) }]}>
+            {coords.city ? t.timesFallback.replace('{city}', coords.city) : t.timesHere}
+          </Text>
         </View>
 
         {/* Backup — the safety net: when the last copy was made and where it lives. */}

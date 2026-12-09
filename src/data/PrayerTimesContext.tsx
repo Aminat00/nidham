@@ -22,7 +22,9 @@ async function resolveCoords(): Promise<Coords> {
   try {
     const { status } = await Location.requestForegroundPermissionsAsync();
     if (status !== 'granted') return DEFAULT_COORDS;
-    const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low });
+    // The last known fix is instant and works indoors, where a fresh fix often fails.
+    // ponytail: it can be from another city after travel; a fresh fix wins on the next app open.
+    const pos = (await Location.getLastKnownPositionAsync()) ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }));
     return { lat: pos.coords.latitude, lng: pos.coords.longitude };
   } catch {
     return DEFAULT_COORDS;

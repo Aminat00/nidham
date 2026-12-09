@@ -11,7 +11,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { amiri, colors, ff, fs, space } from '../theme/tokens';
 import { row, textStart } from '../theme/rtl';
@@ -43,9 +43,17 @@ export function ReadingFocus() {
   const insets = useSafeAreaInsets();
   if (runningSession(focusSessions)?.itemId !== 'ib_risale') return null;
   return (
-    <View style={[StyleSheet.absoluteFill, styles.focusScreen, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
-      <RisaleToday variant="focus" />
-    </View>
+    // 'padding' on Android too: with edge-to-edge the window no longer shrinks for the keyboard,
+    // so the thought box and the pages box would sit under it. Scrolls on short screens.
+    <KeyboardAvoidingView behavior="padding" style={[StyleSheet.absoluteFill, styles.focusScreen, { paddingTop: insets.top }]}>
+      <ScrollView
+        contentContainerStyle={[styles.focusScroll, { paddingTop: 24, paddingBottom: insets.bottom + 24 }]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <RisaleToday variant="focus" />
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -243,7 +251,8 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border2, borderRadius: 16, padding: 14, gap: 9 },
   inline: { gap: 9 },
   focus: { gap: 12 },
-  focusScreen: { backgroundColor: colors.cream, paddingHorizontal: space.screen, justifyContent: 'center' },
+  focusScreen: { backgroundColor: colors.cream },
+  focusScroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: space.screen },
   focusAr: { fontFamily: amiri(), fontSize: fs(22), color: colors.green, textAlign: 'center' },
   focusRun: { alignItems: 'center', gap: 22, paddingTop: 18 },
   clock: { fontSize: fs(58), fontFamily: ff('700'), color: colors.ink, letterSpacing: -1, fontVariant: ['tabular-nums'] },
