@@ -68,6 +68,10 @@ today's portion as "from page X to page Y" and a done mark. Risale-i Nur is done
 - Yasin in the morning, Waqiah in the evening.
 - Qur'an: portion size still to decide with her.
 Replaces the old "Ibadah trackers check". Also open: Fetih and Mülk in or out of the Hizb round.
+Still on branch `nidham-claude-account-dd9393ee` (2026-11-15), not merged: her Nov 15 Ibadah list,
+Jawshan counted out of 100 parts a day, and ticks + readings + positions synced to Supabase
+(`user_state` table, migration `2026-11-15-user-state.sql` not run yet). Bring these in with this item;
+the 2026-12-08 decisions win where they differ.
 Risale page counts: Kastamonu Lâhikası (268) matches risaleoku.com; the other 12 are not checked yet
 (her plan says 5,228 pages in all, `src/data/ibadah.ts` adds up to 5,400).
 Done when: `wird.test.ts` passes — a week of Hizbü'l-Hakaik portions matches the page map's table
