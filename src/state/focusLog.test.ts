@@ -49,6 +49,11 @@ describe('minutesPerPage', () => {
     expect(minutesPerPage([done(0, 50), done(40, 20)], 'ib_risale')).toBe(2);
   });
 
+  it('skips a session faster than anyone reads (a test tap logging 50 pages in a minute)', () => {
+    expect(minutesPerPage([done(1, 50)], 'ib_risale')).toBeNull();
+    expect(minutesPerPage([done(1, 50), done(40, 20)], 'ib_risale')).toBe(2);
+  });
+
   it('knows nothing until a session with pages is finished', () => {
     expect(minutesPerPage([s0], 'ib_risale')).toBeNull();
   });

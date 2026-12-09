@@ -9,6 +9,8 @@ import type { Window } from '../types/item';
 
 /** Longer than this is a forgotten timer or a clock jump, not time spent. */
 const MAX_SESSION_MIN = 12 * 60;
+/** Faster than this is a test tap or a typo, not reading (20 seconds a page). */
+const MAX_PAGES_PER_MIN = 3;
 
 export function startSession(itemId: string, nowISO: string, window: Window, day: string, estimateMin: number | null): FocusSession {
   return {
@@ -40,12 +42,12 @@ export function runningSession(list: FocusSession[]): FocusSession | undefined {
 }
 
 /** Real minutes per page for one reading, from finished sessions. Null until there is one.
- *  A session under a minute (started and stopped by mistake) teaches nothing, so it is skipped. */
+ *  A session under a minute, or faster than anyone reads, teaches nothing, so it is skipped. */
 export function minutesPerPage(list: FocusSession[], itemId: string): number | null {
   let min = 0;
   let pages = 0;
   for (const s of list) {
-    if (s.itemId !== itemId || !s.stoppedAt || !s.focusedMin || s.focusedMin <= 0 || !s.pages || s.pages <= 0) continue;
+    if (s.itemId !== itemId || !s.stoppedAt || !s.focusedMin || s.focusedMin <= 0 || !s.pages || s.pages <= 0 || s.pages > s.focusedMin * MAX_PAGES_PER_MIN) continue;
     min += s.focusedMin;
     pages += s.pages;
   }

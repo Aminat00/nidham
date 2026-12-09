@@ -99,10 +99,11 @@ export function RisaleToday({ variant = 'card', style }: { variant?: 'card' | 'i
         ? ibt(lang, 'paceLine', { mpp: digits(Math.round(mpp * 10) / 10, lang), left: digits(left, lang), dur: digits(Math.round(mpp * left), lang) })
         : ibt(lang, 'paceUnknown', { left: digits(left, lang) });
 
+  // The field starts empty: one tap on Save must never log pages she didn't read.
+  // With a known pace, the guess is only a hint inside the field.
+  const guess = mpp && elapsed > 0 ? Math.min(left > 0 ? left : portion.target, Math.max(1, Math.round(elapsed / mpp))) : null;
   const openStop = () => {
-    const base = left > 0 ? left : portion.target;
-    const guess = mpp ? Math.min(base, Math.max(1, Math.round(elapsed / mpp))) : base;
-    setPagesText(String(guess));
+    setPagesText('');
     setMode('stop');
   };
   const openMove = () => {
@@ -143,11 +144,11 @@ export function RisaleToday({ variant = 'card', style }: { variant?: 'card' | 'i
           {reading ? <Text style={[styles.meta, { textAlign: textStart(isRTL) }]}>{ibt(lang, 'readingFor', { m: digits(elapsed, lang) })}</Text> : null}
           <View style={[styles.actions, { flexDirection: row(isRTL) }]}>
             <Text style={styles.label}>{ib(lang, 'pagesRead')}</Text>
-            <TextInput value={pagesText} onChangeText={setPagesText} inputMode="numeric" keyboardType="number-pad" style={styles.input} selectTextOnFocus />
-            <Text style={styles.label}>{arrow.trim()} {spot(after, after.seg !== pos.seg)}</Text>
+            <TextInput value={pagesText} onChangeText={setPagesText} inputMode="numeric" keyboardType="number-pad" style={styles.input} placeholder={guess ? digits(guess, lang) : ''} placeholderTextColor={colors.muted2} autoFocus />
+            {pages > 0 ? <Text style={styles.label}>{arrow.trim()} {spot(after, after.seg !== pos.seg)}</Text> : null}
           </View>
           <View style={[styles.actions, { flexDirection: row(isRTL) }]}>
-            <Pressable onPress={() => { if (reading) stopReading(pages); else if (pages > 0) logReading('risale', pages); setMode('idle'); }} style={[styles.btn, styles.btnPrimary]} accessibilityRole="button">
+            <Pressable onPress={() => { if (reading) stopReading(pages); else logReading('risale', pages); setMode('idle'); }} disabled={pages <= 0} style={[styles.btn, styles.btnPrimary, pages <= 0 && styles.disabled]} accessibilityRole="button">
               <Text style={styles.btnPrimaryText}>{ib(lang, 'save')}</Text>
             </Pressable>
             <Pressable onPress={() => setMode('idle')} style={[styles.btn, styles.btnQuiet]} accessibilityRole="button">

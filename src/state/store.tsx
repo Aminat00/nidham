@@ -33,7 +33,7 @@ import { startSession, stopSession, runningSession } from './focusLog';
 import type { FocusSession } from '../types/focus';
 import { addMinutes, windowBaseTime, suggestCurrentWindow, scheduledFields, captureTaskToItem, isLoadBearing, pushedToTomorrow, isOnDay, type Times } from './schedule';
 import type { CaptureTask } from '../agent/captureContract';
-import { RISALE_BOOKS, SEED_CURSORS, advanceBy, fromOldRisaleOrder, todayPortion, type CursorKey, type CursorPos, type AwradKey, type ReadingEntry } from '../data/ibadah';
+import { RISALE_BOOKS, SEED_CURSORS, advanceBy, clipTodayAt, fromOldRisaleOrder, todayPortion, type CursorKey, type CursorPos, type AwradKey, type ReadingEntry } from '../data/ibadah';
 
 /** Minimum "Nidham is scheduling…" duration — keeps the moment calm, never jumpy. */
 const MIN_THINKING_MS = 1500;
@@ -446,7 +446,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const setCursor = useCallback((key: CursorKey, pos: CursorPos) => {
     ibadahCursorsRef.current = { ...ibadahCursorsRef.current, [key]: pos };
     setIbadahCursors((prev) => ({ ...prev, [key]: pos }));
-  }, []);
+    if (key !== 'risale') return;
+    // Moving back undoes today's pages past the new spot (e.g. a test save).
+    const log = clipTodayAt(readingLogRef.current, pos, today);
+    setReadingLog(log);
+    if (!log.some((e) => e.date === today && e.key === 'risale')) {
+      setCompletions((c) => { const n = new Set(c); n.delete(`ib_risale|${today}`); return n; });
+    }
+  }, [today]);
 
   const startReading = useCallback((key: CursorKey, estimateMin: number | null) => {
     setFocusSessions((list) =>

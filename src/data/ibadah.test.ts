@@ -1,4 +1,4 @@
-import { advanceBy, todayPortion, fromOldRisaleOrder, RISALE_BOOKS, SEED_CURSORS, type ReadingEntry } from './ibadah';
+import { advanceBy, todayPortion, clipTodayAt, fromOldRisaleOrder, RISALE_BOOKS, SEED_CURSORS, type ReadingEntry } from './ibadah';
 
 // Book 0 = Kastamonu Lâhikası (268 pp), book 1 = Sözler, book 12 = Muhâkemât (172 pp, the last).
 describe('advanceBy', () => {
@@ -89,5 +89,23 @@ describe('fromOldRisaleOrder', () => {
       { date: '2026-11-19', key: 'risale', from: 0, to: 20 },
       { date: '2026-11-19', key: 'khatm', from: 10, to: 20 },
     ]);
+  });
+});
+
+describe('clipTodayAt', () => {
+  const today = '2026-12-09';
+  const e = (book: number, from: number, to: number, date = today): ReadingEntry => ({ date, key: 'risale', book, from, to });
+
+  it('cuts today back to the new position (a test save of 50 pages, then moved back)', () => {
+    expect(clipTodayAt([e(0, 181, 231)], { seg: 0, page: 181 }, today)).toEqual([]);
+    expect(clipTodayAt([e(0, 181, 231)], { seg: 0, page: 190 }, today)).toEqual([e(0, 181, 190)]);
+  });
+
+  it('keeps earlier books, other days, other readings, and moves forward untouched', () => {
+    const other: ReadingEntry = { date: today, key: 'khatm', from: 1, to: 5 };
+    const log = [e(1, 1, 10), e(0, 250, 268), e(0, 100, 150, '2026-12-08'), other];
+    expect(clipTodayAt(log, { seg: 1, page: 4 }, today)).toEqual([e(1, 1, 4), e(0, 250, 268), e(0, 100, 150, '2026-12-08'), other]);
+    expect(clipTodayAt(log, { seg: 0, page: 260 }, today)).toEqual([e(0, 250, 260), e(0, 100, 150, '2026-12-08'), other]);
+    expect(clipTodayAt([e(0, 181, 200)], { seg: 2, page: 5 }, today)).toEqual([e(0, 181, 200)]);
   });
 });

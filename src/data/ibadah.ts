@@ -209,6 +209,16 @@ export function advanceBy(key: CursorKey, pos: CursorPos, pages: number): { pos:
  * pages started (or at the current position if nothing is logged yet) and runs `perDay`
  * pages from there, across books.
  */
+/** Today's Risale entries cut back so none runs past `pos`. Moving the position back
+ *  means those pages were not read, so today's count must agree with the position. */
+export function clipTodayAt(log: ReadingEntry[], pos: CursorPos, today: string): ReadingEntry[] {
+  return log.flatMap((e) => {
+    if (e.date !== today || e.key !== 'risale' || (e.book ?? 0) < pos.seg) return [e];
+    if ((e.book ?? 0) > pos.seg || e.from >= pos.page) return [];
+    return [{ ...e, to: Math.min(e.to, pos.page) }];
+  });
+}
+
 export function todayPortion(
   log: ReadingEntry[],
   pos: CursorPos,
