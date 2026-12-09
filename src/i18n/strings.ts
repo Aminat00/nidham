@@ -133,6 +133,21 @@ export interface Strings {
   inDaysTmpl: string;   // "in {n} days"
   daysAgoTmpl: string;  // "{n} days ago"
   ahSuffix: string;     // Hijri-year suffix, e.g. " AH"
+  placeNone: string;        // no place for prayer times yet (Today + Profile)
+  placeChoose: string;      // Today: opens Profile to choose one
+  placeFromPhone: string;   // "Times for {place}, from the phone's location"
+  placeChosen: string;      // "Times for {place}" (a city chosen in Profile)
+  placeUseLocation: string;
+  placeCityHint: string;    // city search placeholder
+  placeSet: string;
+  placeNotFound: string;
+  asrRule: string;
+  asrStandard: string;
+  asrHanafi: string;
+  hijriCalendar: string;
+  hijriUmmAlQura: string;
+  hijriEarlier: string;     // Umm al-Qura minus one day
+  hijriLater: string;       // Umm al-Qura plus one day
 }
 
 export const UI: Record<Lang, Strings> = {
@@ -241,6 +256,21 @@ export const UI: Record<Lang, Strings> = {
     inDaysTmpl: 'in {n} days',
     daysAgoTmpl: '{n} days ago',
     ahSuffix: ' AH',
+    placeNone: 'No place for prayer times yet',
+    placeChoose: 'Choose place',
+    placeFromPhone: 'Times for {place}, from the phone’s location',
+    placeChosen: 'Times for {place}',
+    placeUseLocation: 'Use my location',
+    placeCityHint: 'City',
+    placeSet: 'Set',
+    placeNotFound: 'City not found',
+    asrRule: 'Asr time',
+    asrStandard: 'Standard (Shafiʿi, Maliki, Hanbali)',
+    asrHanafi: 'Hanafi',
+    hijriCalendar: 'Hijri date',
+    hijriUmmAlQura: 'Umm al-Qura',
+    hijriEarlier: 'Umm al-Qura, 1 day earlier',
+    hijriLater: 'Umm al-Qura, 1 day later',
   },
   tr: {
     capTitle: 'Yakala',
@@ -347,6 +377,21 @@ export const UI: Record<Lang, Strings> = {
     inDaysTmpl: '{n} gün sonra',
     daysAgoTmpl: '{n} gün önce',
     ahSuffix: ' H',
+    placeNone: 'Namaz vakitleri için henüz yer yok',
+    placeChoose: 'Yer seç',
+    placeFromPhone: 'Vakitler {place} için, telefonun konumundan',
+    placeChosen: 'Vakitler {place} için',
+    placeUseLocation: 'Konumumu kullan',
+    placeCityHint: 'Şehir',
+    placeSet: 'Ayarla',
+    placeNotFound: 'Şehir bulunamadı',
+    asrRule: 'İkindi vakti',
+    asrStandard: 'Asr-ı evvel (Şafiî, Mâlikî, Hanbelî)',
+    asrHanafi: 'Asr-ı sânî (Hanefî)',
+    hijriCalendar: 'Hicri tarih',
+    hijriUmmAlQura: 'Ümmü’l-Kurâ',
+    hijriEarlier: 'Ümmü’l-Kurâ, 1 gün önce',
+    hijriLater: 'Ümmü’l-Kurâ, 1 gün sonra',
   },
   ar: {
     capTitle: 'التقاط',
@@ -453,6 +498,21 @@ export const UI: Record<Lang, Strings> = {
     inDaysTmpl: 'بعد {n} يومًا',
     daysAgoTmpl: 'قبل {n} يومًا',
     ahSuffix: ' هـ',
+    placeNone: 'لا يوجد مكان لمواقيت الصلاة بعد',
+    placeChoose: 'اختر المكان',
+    placeFromPhone: 'أوقات {place}، حسب موقع الهاتف',
+    placeChosen: 'أوقات {place}',
+    placeUseLocation: 'استخدم موقعي',
+    placeCityHint: 'المدينة',
+    placeSet: 'تعيين',
+    placeNotFound: 'لم يتم العثور على المدينة',
+    asrRule: 'وقت العصر',
+    asrStandard: 'الجمهور (الشافعي والمالكي والحنبلي)',
+    asrHanafi: 'الحنفي',
+    hijriCalendar: 'التاريخ الهجري',
+    hijriUmmAlQura: 'أم القرى',
+    hijriEarlier: 'أم القرى، قبل يوم',
+    hijriLater: 'أم القرى، بعد يوم',
   },
 };
 

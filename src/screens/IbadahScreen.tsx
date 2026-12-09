@@ -13,6 +13,7 @@ import { amiri, colors, ff, fs, radius, space } from '../theme/tokens';
 import { row, textStart } from '../theme/rtl';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../state/store';
+import { useSettings } from '../state/settings';
 import { digits } from '../i18n/strings';
 import { ib, ibt } from '../i18n/ibadahStrings';
 import { CheckIcon, ChevronDownIcon, BookIcon, PlayIcon } from '../components/Icons';
@@ -55,13 +56,14 @@ const paceOf = (def: CursorDef): number => {
 const locOf = (lang: Lang) => (lang === 'ar' ? 'ar-SA' : lang === 'tr' ? 'tr-TR' : 'en-US');
 
 /** The real current Hijri (Umm al-Qurā) date line, from the device clock. */
-function hijriLine(lang: Lang): string {
+function hijriLine(lang: Lang, offsetDays: number): string {
   try {
-    const parts = new Intl.DateTimeFormat(`${locOf(lang)}-u-ca-islamic-umalqura`, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }).formatToParts(new Date());
-    const p: Record<string, string> = {};
-    for (const part of parts) p[part.type] = part.value;
+    const f = new Intl.DateTimeFormat(`${locOf(lang)}-u-ca-islamic-umalqura`, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+    const read = (d: Date): Record<string, string> => Object.fromEntries(f.formatToParts(d).map((x) => [x.type, x.value]));
+    // The Hijri adjustment moves the Hijri date only, never the weekday.
+    const p = read(new Date(Date.now() + offsetDays * 86_400_000));
     if (!p.year) return '';
-    return `${p.weekday} · ${digits(p.day, lang)} ${p.month} ${digits(p.year, lang)}`;
+    return `${read(new Date()).weekday} · ${digits(p.day, lang)} ${p.month} ${digits(p.year, lang)}`;
   } catch {
     return '';
   }
@@ -70,6 +72,7 @@ function hijriLine(lang: Lang): string {
 export function IbadahScreen() {
   const { lang, isRTL } = useI18n();
   const { ibadahCursors, readingLog, today, logReading, setCursor, toggleWird, isWirdDone, streakOf, focusSessions, startFocus } = useStore();
+  const { hijriOffset } = useSettings();
   // "Change position" for a page reading other than Risale (the Qur'an): which card is open, and its page.
   const [moving, setMoving] = useState<CursorKey | null>(null);
   const [moveText, setMoveText] = useState('');
@@ -138,7 +141,7 @@ export function IbadahScreen() {
         {/* header */}
         <View style={[styles.header, { flexDirection: row(isRTL) }]}>
           <View style={styles.headText}>
-            <Text style={styles.dateLine}>{hijriLine(lang)}</Text>
+            <Text style={styles.dateLine}>{hijriLine(lang, hijriOffset)}</Text>
             <View style={[styles.titleRow, { flexDirection: row(isRTL) }]}>
               <Text style={styles.title}>{ib(lang, 'ibadah')}</Text>
               <Text style={styles.titleAr}>عبادة</Text>

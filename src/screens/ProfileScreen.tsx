@@ -6,7 +6,8 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import * as Location from 'expo-location';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { amiri, colors, ff, fs, radius, space } from '../theme/tokens';
 import { row, textStart, writingDirection } from '../theme/rtl';
@@ -19,7 +20,7 @@ import { BackButton } from '../components/BackButton';
 import { Dropdown } from '../components/Dropdown';
 import { CALC_METHODS } from '../data/prayerTimes';
 import { usePrayerTimes } from '../data/PrayerTimesContext';
-import type { Lang } from '../i18n/strings';
+import { t as fmt, type Lang } from '../i18n/strings';
 import { useClock } from '../state/clock';
 import { loadLocalBackups, loadState, type StoredBackup } from '../state/persistence';
 import { runBackup } from '../data/backupsRepo';
@@ -37,7 +38,6 @@ const T: Record<Lang, Record<string, string>> = {
     signedIn: 'Signed in', syncing: 'Your day syncs to the cloud.', signOut: 'Sign out',
     localOnly: 'Cloud sync isn’t set up — Nidham is running locally on this device.',
     prayerTimes: 'Prayer times', method: 'Calculation method',
-    timesHere: 'Times for your location', timesFallback: 'Times for {city}: location is off or not found',
     reset: 'Reset all data', resetConfirm: 'Tap again to start fresh',
     backup: 'Backup', lastBackup: 'Last copy', noBackup: 'No copy yet', nothingSaved: 'Nothing saved yet',
     phoneCloud: 'on this phone and in the cloud', phoneOnly: 'on this phone only', backupNow: 'Back up now',
@@ -52,7 +52,6 @@ const T: Record<Lang, Record<string, string>> = {
     signedIn: 'Giriş yapıldı', syncing: 'Günün buluta eşitleniyor.', signOut: 'Çıkış yap',
     localOnly: 'Bulut eşitleme kurulu değil — Nidham bu cihazda yerel çalışıyor.',
     prayerTimes: 'Namaz vakitleri', method: 'Hesaplama yöntemi',
-    timesHere: 'Vakitler bulunduğun yere göre', timesFallback: 'Vakitler {city} için: konum kapalı ya da bulunamadı',
     reset: 'Tüm verileri sıfırla', resetConfirm: 'Sıfırdan başlamak için tekrar dokun',
     backup: 'Yedek', lastBackup: 'Son kopya', noBackup: 'Henüz kopya yok', nothingSaved: 'Henüz kayıtlı veri yok',
     phoneCloud: 'bu telefonda ve bulutta', phoneOnly: 'yalnızca bu telefonda', backupNow: 'Şimdi yedekle',
@@ -67,7 +66,6 @@ const T: Record<Lang, Record<string, string>> = {
     signedIn: 'تم تسجيل الدخول', syncing: 'يومك يُزامَن مع السحابة.', signOut: 'تسجيل الخروج',
     localOnly: 'المزامنة السحابية غير مُهيّأة — يعمل نِظام محليًا على هذا الجهاز.',
     prayerTimes: 'أوقات الصلاة', method: 'طريقة الحساب',
-    timesHere: 'الأوقات حسب موقعك', timesFallback: 'الأوقات لمدينة {city}: الموقع مغلق أو غير معروف',
     reset: 'إعادة تعيين كل البيانات', resetConfirm: 'اضغط مرة أخرى للبدء من جديد',
     backup: 'النسخ الاحتياطي', lastBackup: 'آخر نسخة', noBackup: 'لا توجد نسخة بعد', nothingSaved: 'لا بيانات محفوظة بعد',
     phoneCloud: 'على هذا الهاتف وفي السحابة', phoneOnly: 'على هذا الهاتف فقط', backupNow: 'انسخ الآن',
@@ -75,10 +73,10 @@ const T: Record<Lang, Record<string, string>> = {
 };
 
 export function ProfileScreen({ onClose, gate = false }: { onClose?: () => void; gate?: boolean }) {
-  const { lang, isRTL } = useI18n();
+  const { lang, isRTL, strings } = useI18n();
   const { configured, session, user, signIn, signUp, signOut } = useAuth();
-  const { method, setMethod } = useSettings();
-  const { coords } = usePrayerTimes();
+  const { method, setMethod, asr, setAsr, hijriOffset, setHijriOffset, place, setPlace } = useSettings();
+  const { coords, loading: locating, locate } = usePrayerTimes();
   const { resetData } = useStore();
   const t = T[lang];
 
@@ -96,6 +94,52 @@ export function ProfileScreen({ onClose, gate = false }: { onClose?: () => void;
     if (state) setLastBackup(await runBackup(state, userId, nowISO()));
     else setBackupMsg(t.nothingSaved);
     setBackingUp(false);
+  };
+
+  // Where the prayer times are for. The phone's place name needs the network, so the
+  // coordinates show until it arrives (and on web, where there is no reverse lookup).
+  const [deviceName, setDeviceName] = useState<string | undefined>();
+  useEffect(() => {
+    if (!coords || coords.city) return;
+    Location.reverseGeocodeAsync({ latitude: coords.lat, longitude: coords.lng })
+      .then((r) => setDeviceName(r[0]?.city ?? r[0]?.region ?? undefined))
+      .catch(() => {});
+  }, [coords]);
+  const placeName = coords ? coords.city ?? deviceName ?? `${coords.lat.toFixed(2)}, ${coords.lng.toFixed(2)}` : '';
+
+  // A city by name, through Open-Meteo's free geocoding API (no key). Needed once; the
+  // times themselves are computed on the phone. Phone geocoding needs location access,
+  // which is exactly what's missing when someone types a city.
+  const [cityText, setCityText] = useState('');
+  const [finding, setFinding] = useState(false);
+  const [placeError, setPlaceError] = useState<string | null>(null);
+  const findCity = async () => {
+    const q = cityText.trim();
+    if (!q || finding) return;
+    setFinding(true);
+    setPlaceError(null);
+    try {
+      const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=${lang}&name=${encodeURIComponent(q)}`);
+      const hit = ((await res.json()) as { results?: { name?: string; country?: string; latitude?: unknown; longitude?: unknown }[] }).results?.[0];
+      const { latitude: lat, longitude: lng } = hit ?? {};
+      if (typeof lat === 'number' && typeof lng === 'number' && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+        setPlace({ lat, lng, city: [hit?.name, hit?.country].filter(Boolean).join(', ') || q });
+        setCityText('');
+      } else setPlaceError(strings.placeNotFound);
+    } catch {
+      setPlaceError(strings.placeNotFound);
+    }
+    setFinding(false);
+  };
+  const useMyLocation = async () => {
+    // Once location is refused for good, only the phone's settings can turn it back on.
+    const perm = await Location.getForegroundPermissionsAsync().catch(() => null);
+    if (Platform.OS !== 'web' && perm && !perm.granted && !perm.canAskAgain) {
+      Linking.openSettings().catch(() => {});
+      return;
+    }
+    setPlace(null);
+    locate();
   };
 
   const [confirmReset, setConfirmReset] = useState(false);
@@ -128,7 +172,7 @@ export function ProfileScreen({ onClose, gate = false }: { onClose?: () => void;
     else if (mode === 'up' && !session) setNotice(t.checkEmail);
   };
 
-  const input = (value: string, onChange: (v: string) => void, placeholder: string, opts?: { secure?: boolean; email?: boolean }) => (
+  const input = (value: string, onChange: (v: string) => void, placeholder: string, opts?: { secure?: boolean; email?: boolean; flex?: boolean; onSubmit?: () => void }) => (
     <TextInput
       value={value}
       onChangeText={onChange}
@@ -137,7 +181,8 @@ export function ProfileScreen({ onClose, gate = false }: { onClose?: () => void;
       secureTextEntry={opts?.secure}
       autoCapitalize={opts?.email ? 'none' : 'sentences'}
       keyboardType={opts?.email ? 'email-address' : 'default'}
-      style={[styles.input, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}
+      onSubmitEditing={opts?.onSubmit}
+      style={[styles.input, opts?.flex && styles.inputFlex, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}
     />
   );
 
@@ -198,16 +243,56 @@ export function ProfileScreen({ onClose, gate = false }: { onClose?: () => void;
           </View>
         )}
 
-        {/* Prayer times — calculation method */}
+        {/* Prayer times — the place they are for, the method, the Asr rule */}
         <View style={styles.section}>
           <Text style={[styles.sectionLabel, { textAlign: textStart(isRTL) }]}>{t.prayerTimes.toUpperCase()}</Text>
-          <Text style={[styles.sectionSub, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}>{t.method}</Text>
-          <View style={styles.methodWrap}>
-            <Dropdown value={method} options={CALC_METHODS} onSelect={setMethod} />
+          <View style={styles.groups}>
+            <View style={styles.group}>
+              {coords ? (
+                <Text style={[styles.sectionSub, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}>
+                  {fmt(place ? strings.placeChosen : strings.placeFromPhone, { place: placeName })}
+                </Text>
+              ) : locating ? (
+                <ActivityIndicator color={colors.green} style={styles.selfStart} />
+              ) : (
+                <Text style={[styles.sectionSub, styles.placeMissing, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}>{strings.placeNone}</Text>
+              )}
+              <View style={[styles.cityRow, { flexDirection: row(isRTL) }]}>
+                {input(cityText, setCityText, strings.placeCityHint, { flex: true, onSubmit: findCity })}
+                <Pressable onPress={findCity} disabled={finding} style={[styles.setButton, finding && styles.buttonBusy]} accessibilityRole="button">
+                  {finding ? <ActivityIndicator color={colors.green} /> : <Text style={styles.backupButtonText}>{strings.placeSet}</Text>}
+                </Pressable>
+              </View>
+              {placeError && <Text style={[styles.error, { textAlign: textStart(isRTL) }]}>{placeError}</Text>}
+              {(place || (!coords && !locating)) && (
+                <Pressable onPress={useMyLocation} hitSlop={8} accessibilityRole="button" style={styles.selfStart}>
+                  <Text style={styles.link}>{strings.placeUseLocation}</Text>
+                </Pressable>
+              )}
+            </View>
+            <View style={styles.group}>
+              <Text style={[styles.sectionSub, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}>{t.method}</Text>
+              <Dropdown value={method} options={CALC_METHODS} onSelect={setMethod} />
+            </View>
+            <View style={styles.group}>
+              <Text style={[styles.sectionSub, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}>{strings.asrRule}</Text>
+              <Dropdown
+                value={asr === 'hanafi' ? 1 : 0}
+                options={[{ id: 0, name: strings.asrStandard }, { id: 1, name: strings.asrHanafi }]}
+                onSelect={(id) => setAsr(id === 1 ? 'hanafi' : 'shafi')}
+              />
+            </View>
           </View>
-          <Text style={[styles.backupWhere, { textAlign: textStart(isRTL) }]}>
-            {coords.city ? t.timesFallback.replace('{city}', coords.city) : t.timesHere}
-          </Text>
+        </View>
+
+        {/* Hijri date — Umm al-Qura, with a day's adjustment either way */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionLabel, { textAlign: textStart(isRTL) }]}>{strings.hijriCalendar.toUpperCase()}</Text>
+          <Dropdown
+            value={hijriOffset}
+            options={[{ id: 0, name: strings.hijriUmmAlQura }, { id: -1, name: strings.hijriEarlier }, { id: 1, name: strings.hijriLater }]}
+            onSelect={setHijriOffset}
+          />
         </View>
 
         {/* Backup — the safety net: when the last copy was made and where it lives. */}
@@ -266,7 +351,14 @@ const styles = StyleSheet.create({
   section: { marginTop: 34, gap: 4, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 22 },
   sectionLabel: { fontSize: fs(11), fontFamily: ff('700'), color: colors.muted2, letterSpacing: 0.7 },
   sectionSub: { fontSize: fs(13.5), fontFamily: ff('600'), color: colors.ink },
-  methodWrap: { marginTop: 8 },
+  groups: { gap: 18 },
+  group: { gap: 8 },
+  placeMissing: { color: colors.rust },
+  cityRow: { alignItems: 'stretch', gap: 8 },
+  inputFlex: { flex: 1 },
+  selfStart: { alignSelf: 'flex-start' },
+  setButton: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.inner, paddingHorizontal: 18, minWidth: 80, alignItems: 'center', justifyContent: 'center' },
+  link: { fontSize: fs(13), fontFamily: ff('700'), color: colors.green, textDecorationLine: 'underline' },
   backupWhere: { fontSize: fs(12.5), fontFamily: ff('500'), color: colors.muted },
   backupButton: { marginTop: 10, alignSelf: 'flex-start', borderWidth: 1, borderColor: colors.border, borderRadius: radius.inner, paddingVertical: 11, paddingHorizontal: 18, minWidth: 140, alignItems: 'center' },
   backupButtonText: { fontSize: fs(14), fontFamily: ff('700'), color: colors.green },

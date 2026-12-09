@@ -10,7 +10,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import type { PrayerTimes } from '../agent/contract';
-import { DEFAULT_COORDS, fetchPrayerTimes } from '../data/prayerTimes';
+import { prayerTimesFor } from '../data/prayerTimes';
 import { usePrayerTimes } from '../data/PrayerTimesContext';
 import { prayerName } from '../data/prayers';
 import { useI18n } from '../i18n/I18nContext';
@@ -22,9 +22,9 @@ import { LEAD_MIN, remindersFor } from './reminders';
 
 const CHANNEL = 'salah';
 
-// ponytail: three days are scheduled per app open, so the reminders stop if the app stays
-// closed for three days. Computing times on the phone (ROADMAP item 5, adhan-js) lifts this.
-const DAYS_AHEAD = 3;
+// ponytail: a week is scheduled per app open, so the reminders stop if the app stays closed
+// for a week. 35 reminders stay under iOS's 64 pending notifications; a background task lifts it.
+const DAYS_AHEAD = 7;
 
 interface Day {
   dateISO: string;
@@ -90,20 +90,19 @@ let queue: Promise<void> = Promise.resolve();
 export function usePrayerReminders(): void {
   const { live, coords } = usePrayerTimes();
   const today = useToday();
-  const { method } = useSettings();
+  const { method, asr } = useSettings();
   const { lang, strings } = useI18n();
 
   useEffect(() => {
-    // No times, or times for the fallback city: a reminder at the wrong minute is worse than none.
-    if (!native || !live || coords === DEFAULT_COORDS) return;
+    // No place, no times: there is nothing right to remind about.
+    if (!native || !live || !coords) return;
     let alive = true;
     queue = queue
       .then(async () => {
         const days: Day[] = [{ dateISO: today, times: live.times }];
         for (let i = 1; i < DAYS_AHEAD; i++) {
           const dateISO = addDays(today, i);
-          const next = await fetchPrayerTimes(coords, dateISO, method);
-          if (next) days.push({ dateISO, times: next.times });
+          days.push({ dateISO, times: prayerTimesFor(coords, dateISO, method, asr).times });
         }
         if (alive) await sync(days, lang, strings);
       })
@@ -111,5 +110,5 @@ export function usePrayerReminders(): void {
     return () => {
       alive = false;
     };
-  }, [live, coords, today, method, lang, strings]);
+  }, [live, coords, today, method, asr, lang, strings]);
 }

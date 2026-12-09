@@ -23,6 +23,7 @@ import { USER_NAME, PRAYER_TIMES, NIGHT_TIMES } from '../data/demo';
 import { usePrayerTimes } from '../data/PrayerTimesContext';
 import type { LivePrayerData } from '../data/prayerTimes';
 import { useAuth } from '../state/auth';
+import { useSettings } from '../state/settings';
 import type { PrayerTimes } from '../agent/contract';
 
 import { prayerKeyFromId, prayerName, prayerScript, tesbihatCardLabel, tesbihatScript } from '../utils/labels';
@@ -137,19 +138,20 @@ function liveTimeFor(key: PrayerKey, live: LivePrayerData | null): string | null
  * from the device clock. Uses Intl so it's correct without any network call. Falls back to
  * the pinned string only if the Islamic calendar isn't available in the runtime.
  */
-function dateLineText(lang: Lang, fallback: string): string {
+function dateLineText(lang: Lang, fallback: string, offsetDays: number): string {
   try {
     const loc = lang === 'ar' ? 'ar-SA' : lang === 'tr' ? 'tr-TR' : 'en-US';
-    const fmtParts = new Intl.DateTimeFormat(`${loc}-u-ca-islamic-umalqura`, {
+    const f = new Intl.DateTimeFormat(`${loc}-u-ca-islamic-umalqura`, {
       weekday: 'short',
       day: 'numeric',
       month: 'long',
       year: 'numeric',
-    }).formatToParts(new Date());
-    const p: Record<string, string> = {};
-    for (const part of fmtParts) p[part.type] = part.value;
+    });
+    const read = (d: Date): Record<string, string> => Object.fromEntries(f.formatToParts(d).map((x) => [x.type, x.value]));
+    // The Hijri adjustment moves the Hijri date only, never the weekday.
+    const p = read(new Date(Date.now() + offsetDays * 86_400_000));
     if (!p.year) return fallback;
-    return `${p.weekday} · ${digits(p.day, lang)} ${p.month} ${digits(p.year, lang)}`;
+    return `${read(new Date()).weekday} · ${digits(p.day, lang)} ${p.month} ${digits(p.year, lang)}`;
   } catch {
     return fallback;
   }
@@ -289,7 +291,8 @@ function fmtDur(min: number, lang: Lang): string {
 export function TodayScreen({ onOpenProfile, onOpenTask }: { onOpenProfile: () => void; onOpenTask: (id: string) => void }) {
   const { strings, lang, isRTL } = useI18n();
   const store = useStore();
-  const { live } = usePrayerTimes();
+  const { live, loading: locating } = usePrayerTimes();
+  const { hijriOffset } = useSettings();
   const { user } = useAuth();
   const { today, itemsForDay } = store;
 
@@ -307,13 +310,13 @@ export function TodayScreen({ onOpenProfile, onOpenTask }: { onOpenProfile: () =
   const displayName = (user?.user_metadata?.display_name as string | undefined) ?? user?.email?.split('@')[0];
   const greeting = fmt(strings.greeting, { name: (displayName ?? USER_NAME).split(/\s+/)[0] });
 
-  // Prayer display time: live value when available, else the seeded (demo) time.
+  // Prayer display time: the computed time, or a dash while there is no place for times.
   const timeOf = (item: Item): string => {
     const key = prayerKeyFromId(item.id);
-    const t = key ? liveTimeFor(key, live) : null;
-    return digits(t ?? item.sortTime, lang);
+    if (!key) return digits(item.sortTime, lang);
+    return digits(liveTimeFor(key, live) ?? '–', lang);
   };
-  const dateLine = dateLineText(lang, strings.dateLine);
+  const dateLine = dateLineText(lang, strings.dateLine, hijriOffset);
 
   const plannedTasks = dayItems.filter((i) => PLANNED.has(i.category));
   const doneCount = plannedTasks.filter((t) => t.status === 'done').length;
@@ -349,6 +352,13 @@ export function TodayScreen({ onOpenProfile, onOpenTask }: { onOpenProfile: () =
           <View style={styles.headerLeft}>
             <Text style={[styles.dateLine, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}>{dateLine}</Text>
             <Text style={[styles.greeting, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}>{greeting}</Text>
+            {!live && !locating && (
+              <Pressable onPress={onOpenProfile} accessibilityRole="button" hitSlop={6}>
+                <Text style={[styles.noPlace, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}>
+                  {strings.placeNone} · <Text style={styles.noPlaceLink}>{strings.placeChoose}</Text>
+                </Text>
+              </Pressable>
+            )}
           </View>
           <ProfileButton onPress={onOpenProfile} />
         </View>
@@ -417,6 +427,8 @@ const styles = StyleSheet.create({
   headerRight: { alignItems: 'center', gap: 10 },
   dateLine: { fontSize: fs(12), fontFamily: ff('500'), color: colors.muted, letterSpacing: 0.4 },
   greeting: { fontSize: fs(21), fontFamily: ff('700'), color: colors.ink, letterSpacing: -0.2 },
+  noPlace: { fontSize: fs(12.5), fontFamily: ff('600'), color: colors.rust },
+  noPlaceLink: { color: colors.green, textDecorationLine: 'underline' },
   avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: colors.white, fontFamily: amiri(), fontSize: fs(18) },
 

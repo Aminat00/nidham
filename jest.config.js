@@ -5,6 +5,9 @@
  * type-checking during tests (that's what `npm run typecheck` is for) and keeps the
  * run fast and free of unrelated cross-file type noise.
  */
+// One clock for every run: prayer-time tests compare against Saudi-time tables.
+process.env.TZ = 'Asia/Riyadh';
+
 module.exports = {
   testEnvironment: 'node',
   testMatch: ['**/src/**/*.test.ts'],
