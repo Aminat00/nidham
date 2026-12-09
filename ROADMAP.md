@@ -39,7 +39,8 @@ Safety net (2026-12-08): a copy of all saved data once a day when the app opens 
 in Profile, 7 kept on the phone, one per day in Supabase `backups`. Risale-i Nur today (2026-12-09):
 50 pages a day through her 13-book plan ("Risalem II" on risaleoku.com, Kastamonu first), from page X
 to page Y, a reading timer that opens a full-screen focus view, minutes per page from timed readings,
-"Log pages" for reading done without the timer, and "Change position".
+"Log pages" for reading done without the timer, "Change position", and "Capture a thought" inside the
+focus view (files a line to the Tasks backlog without leaving the reading).
 
 **Not right yet:** readings, ticks and timer sessions live on each device; only tasks sync to
 Supabase (plus the daily backup copy). Task sync was broken from 2026-07-24 to 2026-12-09 because two
@@ -131,5 +132,4 @@ minute, for 365 days; a placed chore shows in its window and its minutes leave t
 - Notifications other than the wird reminders
 - Syncing readings, ticks and timer sessions across devices (she asked for cloud sync 2026-12-08;
   today only tasks sync, the rest has a daily cloud backup)
-- A "capture a thought" button inside the reading focus view
 - Money tracking

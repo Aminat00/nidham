@@ -6,6 +6,8 @@
  * Shown at the top of Today ('card') and inside the Ibadah Risale card ('inline').
  * While a Risale timer runs, `ReadingFocus` covers the whole app with the 'focus' variant:
  * one screen, a live clock, and Stop / Discard as the only ways out (asked 2026-12-09, like Sunsama).
+ * "Capture a thought" files a line straight to the Tasks backlog (no AI round-trip) so a passing
+ * thought doesn't pull her out of the reading.
  */
 
 import React, { useEffect, useState } from 'react';
@@ -50,12 +52,15 @@ export function ReadingFocus() {
 export function RisaleToday({ variant = 'card', style }: { variant?: 'card' | 'inline' | 'focus'; style?: ViewStyle }) {
   const { lang, isRTL } = useI18n();
   const { today, nowISO } = useClock();
-  const { ibadahCursors, readingLog, focusSessions, logReading, startReading, stopReading, discardReading, setCursor } = useStore();
+  const { ibadahCursors, readingLog, focusSessions, logReading, startReading, stopReading, discardReading, setCursor, addCaptureTask } = useStore();
   const [mode, setMode] = useState<Mode>('idle');
   const [pagesText, setPagesText] = useState('');
   const [moveSeg, setMoveSeg] = useState(0);
   const [moveText, setMoveText] = useState('');
   const [, setTick] = useState(0);
+  const [thoughtOpen, setThoughtOpen] = useState(false);
+  const [thoughtText, setThoughtText] = useState('');
+  const [thoughtsSaved, setThoughtsSaved] = useState(0);
 
   const pos = ibadahCursors.risale;
   const portion = todayPortion(readingLog, pos, today);
@@ -96,6 +101,16 @@ export function RisaleToday({ variant = 'card', style }: { variant?: 'card' | 'i
     setMoveSeg(pos.seg);
     setMoveText(String(pos.page));
     setMode('move');
+  };
+
+  const saveThought = () => {
+    const title = thoughtText.trim();
+    if (title) {
+      addCaptureTask({ title, area: 'personal', category: 'task', urgency: 'someday', energy: 'light' });
+      setThoughtsSaved((n) => n + 1);
+    }
+    setThoughtText('');
+    setThoughtOpen(false);
   };
 
   const pages = toInt(pagesText);
@@ -160,6 +175,35 @@ export function RisaleToday({ variant = 'card', style }: { variant?: 'card' | 'i
               <Text style={styles.btnQuietText}>{ib(lang, 'discard')}</Text>
             </Pressable>
           </View>
+          {thoughtOpen ? (
+            <View style={styles.thought}>
+              <TextInput
+                value={thoughtText}
+                onChangeText={setThoughtText}
+                onSubmitEditing={saveThought}
+                placeholder={ib(lang, 'thoughtHint')}
+                placeholderTextColor={colors.muted2}
+                returnKeyType="done"
+                autoFocus
+                style={[styles.thoughtInput, { textAlign: textStart(isRTL) }]}
+              />
+              <View style={[styles.actions, styles.center, { flexDirection: row(isRTL) }]}>
+                <Pressable onPress={saveThought} style={[styles.btn, styles.btnPrimary]} accessibilityRole="button">
+                  <Text style={styles.btnPrimaryText}>{ib(lang, 'save')}</Text>
+                </Pressable>
+                <Pressable onPress={() => { setThoughtText(''); setThoughtOpen(false); }} style={[styles.btn, styles.btnQuiet]} accessibilityRole="button">
+                  <Text style={styles.btnQuietText}>{ib(lang, 'cancel')}</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : (
+            <View style={styles.thoughtRow}>
+              {thoughtsSaved > 0 ? <Text style={styles.meta}>{ibt(lang, 'thoughtsSaved', { n: digits(thoughtsSaved, lang) })}</Text> : null}
+              <Pressable onPress={() => setThoughtOpen(true)} hitSlop={8} accessibilityRole="button">
+                <Text style={styles.link}>{ib(lang, 'captureThought')}</Text>
+              </Pressable>
+            </View>
+          )}
         </View>
       ) : reading ? (
         <View style={[styles.actions, { flexDirection: row(isRTL) }]}>
@@ -205,6 +249,10 @@ const styles = StyleSheet.create({
   clock: { fontSize: fs(58), fontFamily: ff('700'), color: colors.ink, letterSpacing: -1, fontVariant: ['tabular-nums'] },
   center: { justifyContent: 'center' },
   btnWide: { paddingHorizontal: 34 },
+  thought: { alignSelf: 'stretch', gap: 9 },
+  thoughtInput: { height: 42, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 12, fontFamily: ff('500'), fontSize: fs(14), color: colors.ink, backgroundColor: colors.card },
+  thoughtRow: { alignItems: 'center', gap: 4 },
+  link: { fontSize: fs(12.5), fontFamily: ff('600'), color: colors.green, textDecorationLine: 'underline' },
   head: { alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
   title: { flex: 1, fontSize: fs(14), fontFamily: ff('700'), color: colors.ink },
   count: { fontSize: fs(14), fontFamily: ff('700'), color: colors.green },
