@@ -10,6 +10,7 @@ process.env.TZ = 'Asia/Riyadh';
 
 module.exports = {
   testEnvironment: 'node',
+  roots: ['<rootDir>/src'], // not the side sessions' worktrees under .claude/
   testMatch: ['**/src/**/*.test.ts'],
   transform: {
     '^.+\\.ts$': ['ts-jest', { isolatedModules: true }],
