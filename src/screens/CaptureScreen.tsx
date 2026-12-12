@@ -6,7 +6,7 @@
  * ephemeral; only the resulting task/project is saved.
  */
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, Pressable, KeyboardAvoidingView, Platform } from 'react-native';
 import { DumpBox } from '../components/DumpBox';
 import { ThinkingCard } from '../components/ThinkingCard';
@@ -38,9 +38,16 @@ type Entry =
 /** Max answers before we force a plan (matches the agent's own cap). */
 const MAX_ANSWERS = 3;
 
-export function CaptureScreen({ onOpenProfile, onOpenProject, onOpenTask }: { onOpenProfile: () => void; onOpenProject: (id: string) => void; onOpenTask: (id: string) => void }) {
+export function CaptureScreen({ onOpenProfile, onOpenProject, onOpenTask, breakdown, onBreakdownTaken }: {
+  onOpenProfile: () => void;
+  onOpenProject: (id: string) => void;
+  onOpenTask: (id: string) => void;
+  /** A goal shell to break down: the interview starts on its title; the plan replaces it. */
+  breakdown?: { id: string; title: string } | null;
+  onBreakdownTaken?: () => void;
+}) {
   const { strings, isRTL, lang } = useI18n();
-  const { addCaptureTask, createProject, scheduledItems, scheduleItem, getItem, today } = useStore();
+  const { addCaptureTask, createProject, deleteProject, scheduledItems, scheduleItem, getItem, today } = useStore();
   const { nowISO } = useClock();
   const { live } = usePrayerTimes();
   const times = live?.times ?? PRAYER_TIMES;
@@ -49,6 +56,7 @@ export function CaptureScreen({ onOpenProfile, onOpenProject, onOpenTask }: { on
   const [busy, setBusy] = useState(false);
   const modeRef = useRef<'idle' | 'interview'>('idle');
   const convoRef = useRef<ConversationTurn[]>([]);
+  const replaceRef = useRef<string | null>(null); // the goal shell the coming plan replaces
 
   /** Busy map for the schedule agent — every currently-scheduled item, day included. */
   const buildContext = () => ({
@@ -99,6 +107,8 @@ export function CaptureScreen({ onOpenProfile, onOpenProject, onOpenTask }: { on
         setThread((t) => [...t, { kind: 'agent', text: q }]);
       } else {
         const { id, subtasks } = createProject(result.project);
+        if (replaceRef.current) deleteProject(replaceRef.current); // the shell had no steps; the plan takes its place
+        replaceRef.current = null;
         await autoScheduleProject(subtasks);
         const steps = result.project.milestones[0]?.steps ?? [];
         const first = steps.find((s) => s.startHere) ?? steps[0];
@@ -170,6 +180,17 @@ export function CaptureScreen({ onOpenProfile, onOpenProject, onOpenTask }: { on
       setBusy(false);
     }
   };
+
+  // "Break it down" on a goal shell → start the project interview on its title.
+  useEffect(() => {
+    if (!breakdown || busy) return;
+    onBreakdownTaken?.();
+    replaceRef.current = breakdown.id;
+    modeRef.current = 'interview';
+    convoRef.current = [{ role: 'user', text: breakdown.title }];
+    setThread((t) => [...t, { kind: 'user', text: breakdown.title }]);
+    void runTurn(convoRef.current);
+  }, [breakdown]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const interviewing = modeRef.current === 'interview';
   const scrollRef = useRef<ScrollView>(null);

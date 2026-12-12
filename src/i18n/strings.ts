@@ -82,6 +82,17 @@ export interface Strings {
   schedZoneTitle: string; schedZoneSub: string;
   projZoneTitle: string; projZoneSub: string;
   backZoneTitle: string; backZoneSub: string;
+  // Goals tab — goals (projects) + ideas
+  navGoals: string;
+  goalsTitle: string;
+  goalsIntro: string;
+  ideasZoneTitle: string; ideasZoneSub: string;
+  makeTask: string;
+  makeGoal: string;
+  breakItDown: string;
+  noStepsYet: string;
+  emptyGoalsTitle: string;
+  emptyGoals: string;
   // Project interview
   planReady: string;
   projectCreated: string;
@@ -197,7 +208,7 @@ export const UI: Record<Lang, Strings> = {
     sentToToday: 'Added to today.',
     stepsOfLabel: '{done} / {total} steps',
     onMilestone: 'on {name}',
-    emptyTasks: 'Capture a task or a goal with the ＋ button — it lands here.',
+    emptyTasks: 'Capture a task with the ＋ button — it lands here.',
     emptyTasksTitle: 'No tasks yet',
     reschedule: 'Reschedule',
     upcomingSection: 'Scheduled',
@@ -207,7 +218,17 @@ export const UI: Record<Lang, Strings> = {
     later: 'Later',
     allAreas: 'All',
     schedZoneTitle: 'On your plate', schedZoneSub: 'committed to a day',
-    projZoneTitle: 'Goals in motion', projZoneSub: 'broken into steps',
+    projZoneTitle: 'Goals in motion', projZoneSub: 'tap one for its steps',
+    navGoals: 'Goals',
+    goalsTitle: 'Goals',
+    goalsIntro: 'Your goals, and the ideas you parked until you decide.',
+    ideasZoneTitle: 'Ideas', ideasZoneSub: 'newest first',
+    makeTask: 'Make it a task',
+    makeGoal: 'Make it a goal',
+    breakItDown: 'Break it down',
+    noStepsYet: 'No steps yet',
+    emptyGoalsTitle: 'No goals or ideas yet',
+    emptyGoals: 'Say a goal, or “idea: …”, in a capture — it lands here.',
     backZoneTitle: 'Parked', backZoneSub: 'pull one in when ready',
     planReady: 'Here’s a plan — start with the first step.',
     projectCreated: 'Added to Projects.',
@@ -318,7 +339,7 @@ export const UI: Record<Lang, Strings> = {
     sentToToday: 'Bugüne eklendi.',
     stepsOfLabel: '{done} / {total} adım',
     onMilestone: '{name} aşamasında',
-    emptyTasks: '＋ ile bir görev ya da hedef yakala — burada belirir.',
+    emptyTasks: '＋ ile bir görev yakala — burada belirir.',
     emptyTasksTitle: 'Henüz görev yok',
     reschedule: 'Yeniden planla',
     upcomingSection: 'Planlanan',
@@ -328,7 +349,17 @@ export const UI: Record<Lang, Strings> = {
     later: 'Sonra',
     allAreas: 'Hepsi',
     schedZoneTitle: 'Gündeminde', schedZoneSub: 'bir güne söz verildi',
-    projZoneTitle: 'Yolda olan hedefler', projZoneSub: 'adımlara bölündü',
+    projZoneTitle: 'Yolda olan hedefler', projZoneSub: 'adımları için dokun',
+    navGoals: 'Hedefler',
+    goalsTitle: 'Hedefler',
+    goalsIntro: 'Hedeflerin ve karar verene dek beklettiğin fikirler.',
+    ideasZoneTitle: 'Fikirler', ideasZoneSub: 'en yenisi üstte',
+    makeTask: 'Görev yap',
+    makeGoal: 'Hedef yap',
+    breakItDown: 'Adımlara böl',
+    noStepsYet: 'Henüz adım yok',
+    emptyGoalsTitle: 'Henüz hedef ya da fikir yok',
+    emptyGoals: 'Yakalarken bir hedef ya da “fikir: …” söyle — burada belirir.',
     backZoneTitle: 'Beklemede', backZoneSub: 'hazır olunca çek',
     planReady: 'İşte bir plan — ilk adımla başla.',
     projectCreated: 'Projelere eklendi.',
@@ -439,7 +470,7 @@ export const UI: Record<Lang, Strings> = {
     sentToToday: 'أُضيفت إلى اليوم.',
     stepsOfLabel: '{done} / {total} خطوات',
     onMilestone: 'عند {name}',
-    emptyTasks: 'التقط مهمة أو هدفاً بزر ＋ — سيظهر هنا.',
+    emptyTasks: 'التقط مهمة بزر ＋ — ستظهر هنا.',
     emptyTasksTitle: 'لا مهام بعد',
     reschedule: 'إعادة الجدولة',
     upcomingSection: 'مجدول',
@@ -449,7 +480,17 @@ export const UI: Record<Lang, Strings> = {
     later: 'لاحقًا',
     allAreas: 'الكل',
     schedZoneTitle: 'على جدولك', schedZoneSub: 'مُلتزَم بيوم',
-    projZoneTitle: 'أهداف قيد التنفيذ', projZoneSub: 'مقسّمة إلى خطوات',
+    projZoneTitle: 'أهداف قيد التنفيذ', projZoneSub: 'اضغط هدفاً لترى خطواته',
+    navGoals: 'الأهداف',
+    goalsTitle: 'الأهداف',
+    goalsIntro: 'أهدافك، والأفكار التي أجّلتها حتى تقرّر.',
+    ideasZoneTitle: 'أفكار', ideasZoneSub: 'الأحدث أولاً',
+    makeTask: 'اجعلها مهمة',
+    makeGoal: 'اجعلها هدفاً',
+    breakItDown: 'قسّمه إلى خطوات',
+    noStepsYet: 'لا خطوات بعد',
+    emptyGoalsTitle: 'لا أهداف ولا أفكار بعد',
+    emptyGoals: 'قل هدفاً أو «فكرة: …» عند الالتقاط — سيظهر هنا.',
     backZoneTitle: 'مؤجّل', backZoneSub: 'اسحبه عندما تكون مستعداً',
     planReady: 'إليك خطة — ابدأ بالخطوة الأولى.',
     projectCreated: 'أُضيف إلى المشاريع.',
