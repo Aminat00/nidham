@@ -30,7 +30,7 @@ create table if not exists public.items (
   user_id     uuid not null references auth.users (id) on delete cascade,
   id          text not null,
   title       text not null,
-  category    text not null check (category in ('prayer','tesbihat','wird','task','project','milestone','step','errand')),
+  category    text not null check (category in ('prayer','tesbihat','wird','task','project','milestone','step','errand','idea')),
   day         date,                                -- null = unscheduled (Tasks backlog)
   prayer_window text not null check (prayer_window in ('fajr','morning','dhuhr','afternoon','asr','maghrib','isha','evening','anytime')),
   sort_time   text not null,                       -- "HH:mm"
