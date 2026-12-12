@@ -3,7 +3,7 @@
 The one place that says what we're building now, what's next, and what is parked.
 Every plan and spec under `docs/` is reference material. If one of them disagrees with this file, this file wins.
 
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-12
 
 ## Three rules
 
@@ -49,9 +49,8 @@ round (`src/data/wird.ts`).
 
 **Not right yet:** timer sessions live on each device (plus the daily backup copy); ticks,
 readings and positions sync through `user_state` since 2026-12-09. Task sync was broken from 2026-07-24 to 2026-12-09 because two
-column migrations were never run; fixed 2026-12-09. The day flips at midnight; prayer times come from a website with Istanbul
-as the fallback city; the date on screen follows the Saudi calendar while prayer times follow
-Diyanet.
+column migrations were never run; fixed 2026-12-09. The day flips at midnight; the Hijri date on screen is Umm al-Qura with a ±1 day shift, while
+prayer times follow Diyanet (they differ on 60 days of 2026; item 7 fixes it).
 
 ## Done
 
@@ -69,14 +68,21 @@ Diyanet.
   task needs logging"). Start on the Qur'an and Cevşen cards, a play button on every wird tick, and
   "Start timer" in task detail (project steps open it too). One focus screen for all; Stop asks pages
   or parts for a reading, Done / Not finished for a tick or a task. `focusLog.test.ts` passes.
+- **Risale page counts** (2026-12-12, `9e2951e`). All 13 books match the risaleoku.com reader,
+  5,461 pages in all (her plan "Risalem II" says 5,228; not yet explained). `ibadah.test.ts` checks
+  the total. Kastamonu ends at p. 254, not 268.
+- **3. Prayer times on the phone** (2026-12-12, `ba220c1`). adhan-js replaces the Aladhan website;
+  Hijri calendar, method and Asr rule are separate settings; no default city (device location, or
+  ask). `prayerTimes.test.ts` passes: every day of 2026 for Madinah, her city, is within 1 minute
+  of Diyanet's Medine table. Still to see on her phone: the location prompt and Profile's place name.
 - **Nidham on the phone** (built 2026-11-15 on branch `nidham-claude-account-dd9393ee`, brought here
   2026-12-09): `npm run apk`, and a reminder 15 minutes before each prayer. `reminders.test.ts` passes.
   Still to see: one reminder arriving on her phone with the app closed.
 
 ## Now
 
-**Running in parallel (2026-12-09):** 6a, item 3, and the Risale page-count check below, each in
-its own session.
+**Waiting (2026-12-12):** 6a is built on branch `claude/say-it-logs-it-af14d7` and waits for item 9,
+because it needs the AI.
 
 **9. AI without n8n (decided 2026-12-09).** Her n8n cloud trial ended, so voice and capture AI
 are both dead (404). One Supabase Edge Function replaces n8n: the app sends the prompt, the
@@ -87,11 +93,6 @@ Done when: capture, schedule and voice tests pass against the new call; 10 real 
 (English, Turkish, Arabic, with prayer names) give the right entries through the live function;
 a 10-second voice clip comes back as text; the APK bundle contains no model key.
 
-**Risale page counts.** Kastamonu Lâhikası (268) matches risaleoku.com; the other 12 books in
-`RISALE_BOOKS` are not checked yet (her plan "Risalem II" says 5,228 pages in all, the app adds up
-to 5,400). Done when: every count matches the risaleoku.com reader and `ibadah.test.ts` checks the
-total.
-
 **6a. "Say it, Nidham logs it" (decided 2026-12-09).** The capture box, typed or spoken,
 understands log sentences ("Risale 30 pages in 25 minutes, Yasin done, Cevşen 40") and writes them
 into the same log as the timer, with an Undo. The AI does the bookkeeping; she still says what she
@@ -101,12 +102,6 @@ buttons on the prayer reminders (with item 4), then an evening check-in of what 
 Done when: `runCaptureAgent.test.ts` passes — a log sentence becomes the right entries (pages for
 Risale and the Qur'an, parts for Cevşen, ticks for the rest, minutes when said) and a task
 sentence still becomes a task — and Undo removes exactly what was logged.
-
-**3. Prayer times on the phone.** Before the reminders, because a reminder is only as right as its prayer time. `adhan-js` replaces the Aladhan website. Three separate
-settings: Hijri calendar, prayer-time method, Asr rule (Hanafi or standard). No default city:
-use the device location, or ask.
-Done when: `prayerTimes.test.ts` passes — a year of times for Aminat's city matches Diyanet's
-published table within 2 minutes.
 
 **4. Wird reminders.** At its prayer, each wird item sends a phone reminder with today's pages
 ("Hizbü'l-Hakaik p. 87–108"). Only the wird; other notifications stay parked. Android build.
