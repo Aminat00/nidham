@@ -133,6 +133,16 @@ minute, for 365 days; a placed chore shows in its window and its minutes leave t
 
 ## Not now (parked on purpose)
 
+- Rhythms (asked 2026-12-12; candidate for Now, her call). Root cause: chores, personal care,
+  Friday nights, suhba and holy nights all repeat, but Nidham only holds one-off tasks she
+  remembers to type, so prep happens late or at random. Three parts: anchors (Friday night =
+  Thursday Maghrib, suhba Sun and Thu, holy nights from the Hijri calendar); a prep list per
+  anchor with a lead time (for example nap after Dhuhr on the day, lighter work 2 days before a
+  holy night, clothes and shoes the day before suhba); care cycles that come back after N days
+  (nails, laundry, shoes, bedding) on one fixed care day. Nidham shows prep on the day it must
+  happen, not on the event day. Her anchors and cycles are seed data. Holy nights need 6 and 7.
+- Time log (asked 2026-12-12): every timer session goes to the cloud, not only the device, plus
+  one-tap or Shortcut "doing: X"; later a weekly view of where the hours went by area.
 - Desktop week board (prayer windows as rows, days as columns, Maghrib to Maghrib). Parked
   2026-12-08: Sunsama covers week planning for now. Layouts canvas: https://claude.ai/artifact/TwjNEhJSJoGAzekYpGPJRq
 - Learning task estimates from the focus log (the estimator). Designed and parked:
