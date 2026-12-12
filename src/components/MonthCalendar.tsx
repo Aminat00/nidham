@@ -13,6 +13,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { amiri, colors, ff, fs, radius } from '../theme/tokens';
 import { row, textStart } from '../theme/rtl';
 import { useI18n } from '../i18n/I18nContext';
+import { useSettings } from '../state/settings';
 import { digits, t as fmt, type Lang } from '../i18n/strings';
 import { addDays, dayDiff, weekdayIndex } from '../utils/dates';
 import { CalendarIcon, ChevronLeftIcon } from './Icons';
@@ -53,6 +54,7 @@ interface Cell {
 export function MonthCalendar({ value, onChange, today }: { value: string; onChange: (iso: string) => void; today: string }) {
   const { lang, strings, isRTL } = useI18n();
   const [view, setView] = useState(() => ({ y: Number(value.slice(0, 4)), m: Number(value.slice(5, 7)) - 1 }));
+  const { hijriOffset } = useSettings();
   const [cal, setCal] = useState<'greg' | 'hijri'>('greg');
   const hijriFirst = cal === 'hijri';
 
@@ -74,7 +76,7 @@ export function MonthCalendar({ value, onChange, today }: { value: string; onCha
     for (let i = 0; i < lead; i++) cells.push({ iso: null, main: '', sub: '', selected: false, isToday: false, past: false });
     for (let d = 1; d <= dim; d++) {
       const iso = isoOf(y, m, d);
-      const hd = hijriDay(iso, lang);
+      const hd = hijriDay(addDays(iso, hijriOffset), lang);
       cells.push({
         iso,
         main: hijriFirst ? hd : digits(String(d), lang),
@@ -88,21 +90,21 @@ export function MonthCalendar({ value, onChange, today }: { value: string; onCha
     const rows: Cell[][] = [];
     for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7));
     return rows;
-  }, [view, value, today, lang, hijriFirst]);
+  }, [view, value, today, lang, hijriFirst, hijriOffset]);
 
   const hijriHeader = useMemo(() => {
     const dim = daysInMonth(view.y, view.m);
-    const a = hijriParts(isoOf(view.y, view.m, 1), lang);
-    const b = hijriParts(isoOf(view.y, view.m, dim), lang);
+    const a = hijriParts(addDays(isoOf(view.y, view.m, 1), hijriOffset), lang);
+    const b = hijriParts(addDays(isoOf(view.y, view.m, dim), hijriOffset), lang);
     return a.month === b.month ? `${a.month} ${a.year}` : `${a.month} – ${b.month} ${b.year}`;
-  }, [view, lang]);
+  }, [view, lang, hijriOffset]);
 
   const gregHeader = gregMonthYear(view.y, view.m, lang);
 
   // selected-day summary
   const selWeekday = new Intl.DateTimeFormat(locOf(lang), { weekday: 'long', timeZone: 'UTC' }).format(noon(value));
   const selDate = new Intl.DateTimeFormat(locOf(lang), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(noon(value));
-  const selHijri = (() => { const h = hijriParts(value, lang); return `${h.day} ${h.month} ${h.year}${strings.ahSuffix}`; })();
+  const selHijri = (() => { const h = hijriParts(addDays(value, hijriOffset), lang); return `${h.day} ${h.month} ${h.year}${strings.ahSuffix}`; })();
   const diff = dayDiff(today, value);
   const rel = diff === 0 ? strings.today : diff === 1 ? strings.tomorrow : diff === -1 ? strings.yesterday
     : diff > 1 ? fmt(strings.inDaysTmpl, { n: digits(String(diff), lang) })
