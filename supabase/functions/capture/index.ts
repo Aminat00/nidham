@@ -1,22 +1,19 @@
 // Nidham voice capture endpoint.
 // POST a note (JSON {"text": "..."} or plain text) with header `x-capture-token`.
-// Files it into Amina's items as an unscheduled capture, the same shape the app's
-// offline capture fallback makes (see src/agent/runCaptureAgent.ts + src/agent/triage.ts).
+//
+// Without the AI secrets it files the words as one task by keyword rules (v2 behaviour,
+// byte for byte). With AI_BASE_URL + AI_MODEL + AI_API_KEY set, an OpenAI-compatible model
+// splits the dictation into tasks, ideas and goals with clean titles; spoken days become
+// Riyadh dates. Any AI failure falls back to the keyword rules, so a note is never lost.
+// The pure logic lives in ./brain.ts (tested by Jest in src/agent/captureFunction.test.ts).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import {
+  INBOX_PROMPT, MAX_LEN, OWNER_FALLBACK, isPureNoise, keywordRow, keywordSaved, riyadhToday,
+  rowsFromReply, savedSummary, type Row,
+} from "./brain.ts";
 
-const OWNER_ID = "b8c5c59e-03ed-485f-8453-e3b2d673c257";
-const MAX_LEN = 2000;
-
-const AREA_RULES: Array<{ area: string; re: RegExp }> = [
-  { area: "spiritual", re: /\b(qur['’]?an|quran|wird|dhikr|zikr|risale|du['’]?a|dua|pray|prayer|salah|namaz|tafsir|sunnah|tahajjud|adhkar)\b/i },
-  { area: "self-dev", re: /\b(read|reading|study|studying|learn|learning|course|practice|practise|gym|workout|work out|exercise|arabic|language|lesson|tutorial)\b/i },
-  { area: "chore", re: /\b(groceries|grocery|pharmacy|clean|cleaning|laundry|dishes|cook|cooking|trash|garbage|tidy|vacuum|chore|chores|dry[- ]cleaning)\b/i },
-  { area: "admin", re: /\b(email|e-mail|reply|invoice|bill|bills|pay|payment|renew|tax|taxes|bank|form|forms|appointment|insurance|passport|visa|document|register|registration|sign up for|advisor)\b/i },
-  { area: "errand", re: /\b(buy|shop|shopping|order|ticket|tickets|pick ?up|post office|package|parcel|return|drop ?off|collect)\b/i },
-  { area: "personal", re: /\b(call|message|text|ring|mom|mum|dad|aunt|uncle|friend|family|birthday|visit|wife|husband|kids|brother|sister|cousin)\b/i },
-];
-const TODAY_RE = /\btoday\b|\btonight\b|\bthis (morning|afternoon|evening|eve)\b|\bright now\b|\bbug[üu]n\b|\bbu ak[şs]am\b|اليوم|الليلة/i;
+const AI_TIMEOUT_MS = 8_000;
 
 function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), {
@@ -39,6 +36,47 @@ async function tokenOk(given: string | null): Promise<boolean> {
   return diff === 0;
 }
 
+/** The model settings, or null when any is missing (then: keyword rules only). */
+function aiSettings() {
+  const base = Deno.env.get("AI_BASE_URL")?.trim();
+  const model = Deno.env.get("AI_MODEL")?.trim();
+  const key = Deno.env.get("AI_API_KEY")?.trim();
+  return base && model && key ? { base: base.replace(/\/+$/, ""), model, key } : null;
+}
+
+/** The model's raw reply text, or null on any error or after AI_TIMEOUT_MS. Never throws. */
+async function askModel(ai: { base: string; model: string; key: string }, text: string, now: Date): Promise<string | null> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), AI_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${ai.base}/chat/completions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${ai.key}` },
+      body: JSON.stringify({
+        model: ai.model,
+        temperature: 0,
+        max_tokens: 2000,
+        messages: [
+          { role: "system", content: INBOX_PROMPT },
+          { role: "user", content: JSON.stringify({ capture: text, context: { now: now.toISOString(), timeZone: "Asia/Riyadh" } }) },
+        ],
+      }),
+      signal: ctl.signal,
+    });
+    if (!res.ok) {
+      console.warn("ai http", res.status);
+      return null;
+    }
+    const body = await res.json();
+    return body?.choices?.[0]?.message?.content ?? null;
+  } catch (err) {
+    console.warn("ai failed", err instanceof Error ? err.name : "unknown");
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json(405, { ok: false, error: "POST only" });
   if (!(await tokenOk(req.headers.get("x-capture-token")))) {
@@ -55,28 +93,33 @@ Deno.serve(async (req: Request) => {
   text = text.replace(/\s+/g, " ").trim().slice(0, MAX_LEN);
   if (!text) return json(400, { ok: false, error: "empty note" });
 
-  const area = AREA_RULES.find((r) => r.re.test(text))?.area ?? "personal";
-  const row = {
-    user_id: OWNER_ID,
-    id: "cap_" + Date.now().toString(36),
-    title: text,
-    category: area === "errand" || area === "chore" ? "errand" : "task",
-    area,
-    prayer_window: "anytime",
-    sort_time: "10:00",
-    urgency: TODAY_RE.test(text) ? "today" : "soon",
-    energy: "light",
-    status: "pending",
-    in_feed: false,
-  };
+  const ownerId = Deno.env.get("CAPTURE_OWNER_ID")?.trim() || OWNER_FALLBACK;
+  const idBase = Date.now().toString(36);
+  const ai = aiSettings();
+
+  let rows: Row[];
+  let saved: string;
+  if (!ai) {
+    const row = keywordRow(text, ownerId, "cap_" + idBase);
+    rows = [row];
+    saved = keywordSaved(text);
+  } else if (isPureNoise(text)) {
+    return json(200, { ok: true, ids: [], saved: "Nothing saved (mic check)" });
+  } else {
+    const now = new Date();
+    const fromAi = rowsFromReply(await askModel(ai, text, now), { ownerId, today: riyadhToday(now), idBase, rawText: text });
+    rows = fromAi ?? [keywordRow(text, ownerId, "cap_" + idBase)];
+    saved = fromAi ? savedSummary(rows) : keywordSaved(text);
+  }
 
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false },
   });
-  const { error } = await db.from("items").insert(row);
+  const { error } = await db.from("items").insert(rows.length === 1 ? rows[0] : rows);
   if (error) {
     console.error("insert failed", error.message);
     return json(500, { ok: false, error: "could not save" });
   }
-  return json(200, { ok: true, id: row.id, saved: `Saved to Nidham: ${text.slice(0, 80)}` });
+  if (!ai) return json(200, { ok: true, id: rows[0].id, saved });
+  return json(200, { ok: true, ids: rows.map((r) => r.id), saved, titles: rows.map((r) => r.title) });
 });
