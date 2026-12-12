@@ -5,7 +5,7 @@
  *
  * Diyanet: adhan's Turkey method is Diyanet's — Fajr 18°, ʿIshāʾ 17°, and Diyanet's
  * fixed "temkin" minutes (sunrise −7, Dhuhr +5, Asr +4, Maghrib +7). Against Diyanet's
- * published 2026 table for Cidde it is never more than 1 minute off (prayerTimes.test.ts).
+ * published 2026 table for Medine it is never more than 1 minute off (prayerTimes.test.ts).
  */
 
 import { CalculationMethod, CalculationParameters, Coordinates, PrayerTimes as AdhanTimes, SunnahTimes } from 'adhan';
