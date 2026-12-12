@@ -78,6 +78,15 @@ Diyanet.
 **Running in parallel (2026-12-09):** 6a, item 3, and the Risale page-count check below, each in
 its own session.
 
+**9. AI without n8n (decided 2026-12-09).** Her n8n cloud trial ended, so voice and capture AI
+are both dead (404). One Supabase Edge Function replaces n8n: the app sends the prompt, the
+function adds the key and calls an OpenAI-style model API. Provider and model are settings, not
+code, so a cheaper model (Kimi) or later her own server is a settings change. The key lives in
+Supabase secrets, never in the app; she creates it and sets it herself.
+Done when: capture, schedule and voice tests pass against the new call; 10 real sentences
+(English, Turkish, Arabic, with prayer names) give the right entries through the live function;
+a 10-second voice clip comes back as text; the APK bundle contains no model key.
+
 **Risale page counts.** Kastamonu Lâhikası (268) matches risaleoku.com; the other 12 books in
 `RISALE_BOOKS` are not checked yet (her plan "Risalem II" says 5,228 pages in all, the app adds up
 to 5,400). Done when: every count matches the risaleoku.com reader and `ibadah.test.ts` checks the
@@ -133,14 +142,22 @@ minute, for 365 days; a placed chore shows in its window and its minutes leave t
   2026-12-08: Sunsama covers week planning for now. Layouts canvas: https://claude.ai/artifact/TwjNEhJSJoGAzekYpGPJRq
 - Learning task estimates from the focus log (the estimator). Designed and parked:
   `docs/decisions/0007-estimate-cap.md`, `docs/superpowers/specs/2026-10-19-estimate-learner-design.md`, `src/types/focus.ts`
+- "I'm stuck" (asked 2026-12-09, a day she couldn't start work): she says the mess, Nidham
+  answers with one 2-minute first step and a few timed blocks until the next prayer or meeting,
+  parks the rest, and starts the timer on step 1. Uses capture (6a), the timer (5) and prayer
+  times (3). Candidate to replace the evening planning agent.
 - Auto-planning ("Plan it for me"), the scheduling brain's fill score, re-flow at prayers
 - Carry-over at the day change, and the "pushed 2×" counter
 - Repeating chores and routines
 - Life-area rename (Deen, Body, Home, People, Work & money), and where money lives
 - Muhasaba analytics
 - A voice agent that acts for you
+- ADHD coach for young users (stated 2026-12-09): agentic and voice-first, helps them start and
+  follow through. "I'm stuck" above is its first piece. Stays inside Nidham (her choice
+  2026-12-09; not a BuildGood entry).
 - An MCP server for AI agents
-- Moving the AI from n8n to a server function (the "secretary")
+- Local or private models: training her own and serving them in a private cloud (raised
+  2026-12-09). Item 9 keeps the door open: pointing the function at her own server is a settings change.
 - Notifications other than the wird reminders
 - Syncing readings, ticks and timer sessions across devices (she asked for cloud sync 2026-12-08;
   today only tasks sync, the rest has a daily cloud backup)
