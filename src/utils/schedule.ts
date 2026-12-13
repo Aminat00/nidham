@@ -5,9 +5,9 @@
  */
 
 import type { Item } from '../types/item';
-import { Lang, UI, WEEKDAYS, WINDOW_WORD, t, isRTL } from '../i18n/strings';
+import { Lang, UI, WEEKDAYS, WINDOW_WORD, t, isRTL, digits } from '../i18n/strings';
 import { dayDiff, weekdayIndex } from './dates';
-import { PRAYER_NAMES, PrayerKey } from '../data/prayers';
+import { PRAYER_NAMES, PrayerKey, prayerName } from '../data/prayers';
 
 const PRAYER_WINDOWS: Item['window'][] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
@@ -56,4 +56,14 @@ export function scheduleChipLabel(item: Item, lang: Lang, today: string): string
     return `${dp}${sep}${wp.text}`;
   }
   return `${dp} ${wp.text}`;
+}
+
+/** "Wed · ʿAsr · 15:00" — the day, window (+ exact time) a scheduled row shows. */
+export function whenLabel(it: Item, lang: Lang): string {
+  const wd = it.day ? WEEKDAYS[lang][weekdayIndex(it.day)] : '';
+  const w = PRAYER_WINDOWS.includes(it.window)
+    ? prayerName(it.window as PrayerKey, lang)
+    : WINDOW_WORD[lang][it.window as 'morning' | 'afternoon' | 'evening' | 'anytime'] ?? '';
+  const time = it.time ? ` · ${digits(it.time, lang)}` : '';
+  return `${wd} · ${w}${time}`;
 }

@@ -21,6 +21,7 @@ import { flattenProjectPlan } from './flattenProject';
 import { runAgent } from '../agent/runAgent';
 import type { ProjectPlan } from '../agent/projectContract';
 import { currentStep, projectProgress, milestonesOf, stepsOf, type ProjectProgress } from '../data/projects';
+import { openIdeas, ideaAsTask, ideaAsGoal } from '../data/ideas';
 import { PRAYER_TIMES } from '../data/demo';
 import { useClock } from './clock';
 import { addDays, dayDiff } from '../utils/dates';
@@ -79,6 +80,11 @@ interface StoreValue {
   /* ---- Tasks backlog + Project agent ---- */
   /** All projects (category 'project'), newest-created not guaranteed — UI can sort. */
   projects: Item[];
+  /** Open ideas (category 'idea'), newest first — the Goals tab's Ideas list. */
+  ideas: Item[];
+  /** Turn an idea into a backlog task / a goal (project shell). Same id. */
+  ideaToTask: (id: string) => void;
+  ideaToGoal: (id: string) => void;
   /** Unscheduled loose tasks grouped by life area, in a stable area order. */
   backlogByArea: Array<{ area: Area; items: Item[] }>;
   /** Scheduled loose tasks grouped by time horizon (overdue → later). */
@@ -596,6 +602,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [itemsById],
   );
 
+  const ideas = useMemo(() => openIdeas(Object.values(itemsById)), [itemsById]);
+
+  const convertIdea = useCallback((id: string, to: (i: Item) => Item) => {
+    setItemsById((prev) => (prev[id]?.category === 'idea' ? { ...prev, [id]: to(prev[id]) } : prev));
+  }, []);
+  const ideaToTask = useCallback((id: string) => convertIdea(id, ideaAsTask), [convertIdea]);
+  const ideaToGoal = useCallback((id: string) => convertIdea(id, ideaAsGoal), [convertIdea]);
+
   // Unscheduled loose tasks/errands, grouped by area in a fixed display order.
   const backlogByArea = useMemo(() => {
     const AREA_ORDER: Area[] = ['chore', 'admin', 'personal', 'self-dev', 'spiritual', 'errand'];
@@ -795,6 +809,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       undoLastPush,
       canUndoPush: lastPushedId !== null,
       projects,
+      ideas,
+      ideaToTask,
+      ideaToGoal,
       backlogByArea,
       datedTasksByHorizon,
       currentStepOf,
@@ -842,6 +859,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       undoLastPush,
       lastPushedId,
       projects,
+      ideas,
+      ideaToTask,
+      ideaToGoal,
       backlogByArea,
       datedTasksByHorizon,
       currentStepOf,

@@ -15,7 +15,9 @@ export type Category =
   | 'project'
   | 'milestone'
   | 'step'
-  | 'errand';
+  | 'errand'
+  /** A thought kept for later (Goals tab → Ideas). Becomes a task or a goal by her choice. */
+  | 'idea';
 
 /**
  * Life domain a captured item belongs to — the axis the Tasks backlog groups by, and
