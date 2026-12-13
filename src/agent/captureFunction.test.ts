@@ -11,11 +11,53 @@ import { CAPTURE_INBOX_PROMPT } from './captureInboxPrompt';
 
 const { resolveDay, riyadhToday, isPureNoise, parseInbox, rowsFromReply, savedSummary } = brain;
 const FN_DIR = path.join(__dirname, '../../supabase/functions/capture');
+const VOCAB = JSON.parse(fs.readFileSync(path.join(FN_DIR, 'vocab.json'), 'utf8')) as brain.Vocab;
 
 describe('prompt drift', () => {
   it("the function's prompt is the app's CAPTURE_INBOX_PROMPT, word for word", () => {
     // If this fails: paste the app's resolved CAPTURE_INBOX_PROMPT into brain.ts INBOX_PROMPT.
     expect(brain.INBOX_PROMPT).toBe(CAPTURE_INBOX_PROMPT);
+  });
+});
+
+describe('audio: the pure parts', () => {
+  it('spots a form upload, not JSON or plain text', () => {
+    expect(brain.isMultipart('multipart/form-data; boundary=----x')).toBe(true);
+    expect(brain.isMultipart('Multipart/Form-Data')).toBe(true);
+    expect(brain.isMultipart('application/json')).toBe(false);
+    expect(brain.isMultipart('text/plain;charset=UTF-8')).toBe(false);
+    expect(brain.isMultipart('multipart/form-datax')).toBe(false);
+    expect(brain.isMultipart(null)).toBe(false);
+  });
+
+  it('takes up to 10 MB of audio', () => {
+    expect(brain.audioTooBig(10 * 1024 * 1024)).toBe(false);
+    expect(brain.audioTooBig(10 * 1024 * 1024 + 1)).toBe(true);
+  });
+
+  it('the Whisper prompt lists her words from vocab.json, once each', () => {
+    const p = brain.sttPrompt(VOCAB);
+    for (const w of ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha', 'Risale-i Nur', 'Jawshan', 'Hizb', 'suhba', "Qur'an"]) {
+      expect(p).toContain(w);
+    }
+    expect(brain.sttPrompt({ prayers: ['Fajr', ' Asr '], people: ['Ahmed', 'Fajr', ''] })).toBe('Fajr, Asr, Ahmed.');
+    expect(brain.sttPrompt({ people: [] })).toBe('');
+  });
+
+  it('a long people list is cut to stay under the provider limit', () => {
+    const p = brain.sttPrompt({ people: Array.from({ length: 500 }, (_, i) => `Name${i}`) });
+    expect(p.length).toBeLessThanOrEqual(600);
+    expect(p.endsWith('.')).toBe(true);
+    expect(p.startsWith('Name0, Name1')).toBe(true);
+  });
+
+  it('a transcription error maps to a 502; a reply to its words', () => {
+    const failed = { status: 502, body: { ok: false, error: 'could not transcribe' } };
+    expect(brain.heardOrError(null)).toEqual(failed);
+    expect(brain.heardOrError({ error: { message: 'x' } })).toEqual(failed);
+    expect(brain.heardOrError({ text: 42 })).toEqual(failed);
+    expect(brain.heardOrError({ text: ' Call mom after Maghrib ' })).toEqual({ text: 'Call mom after Maghrib' });
+    expect(brain.heardOrError({ text: '' })).toEqual({ text: '' });
   });
 });
 
@@ -142,6 +184,7 @@ function load(file: string, env: Record<string, string>, fetchImpl: (...a: unkno
       return { createClient: () => ({ from: () => ({ insert: async (r: unknown) => { inserts.push(r); return { error: null }; } }) }) };
     }
     if (m === './brain.ts') return brain;
+    if (m === './vocab.json') return { default: VOCAB };
     throw new Error(`unexpected import ${m}`);
   };
   new Function('require', 'exports', 'Deno', 'fetch', js)(fakeRequire, {}, fakeDeno, fetchImpl);
@@ -267,5 +310,151 @@ describe('handler with AI secrets', () => {
     await jest.advanceTimersByTimeAsync(1);
     expect((await pending).status).toBe(200);
     expect(inserts).toEqual([expected]);
+  });
+});
+
+/* ------------------------------------- text requests = v3, side by side --- */
+
+describe('text requests with AI secrets = v3, side by side', () => {
+  const AI_ENV = { ...BASE_ENV, AI_BASE_URL: 'https://ai.test/v1/', AI_MODEL: 'test-model', AI_API_KEY: 'test-key' };
+  const reply = (content: string, status = 200) => () =>
+    Promise.resolve(new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status }));
+  const found = JSON.stringify({ items: [
+    { kind: 'task', title: 'Call mom', area: 'personal', timeContext: 'tomorrow' },
+    { kind: 'idea', title: 'Ramadan mode for Nidham' },
+  ] });
+
+  beforeEach(() => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    jest.setSystemTime(new Date('2026-12-12T18:00:00Z'));
+  });
+  afterEach(() => jest.useRealTimers());
+
+  const cases: Array<[string, () => Request, () => Promise<unknown>]> = [
+    ['model splits the note', () => post(JSON.stringify({ text: 'tomorrow call mom, and idea: a Ramadan mode for Nidham' })), reply(found)],
+    ['plain text body', () => post('buy   groceries\n tonight'), reply('{"items":[{"kind":"task","title":"Buy groceries","category":"errand"}]}')],
+    ['mic check', () => post(JSON.stringify({ text: 'Can you hear me? Testing 1 2 3' })), reply('{"items":[]}')],
+    ['model finds nothing', () => post(JSON.stringify({ text: 'Ramadan mode' })), reply('{"items":[]}')],
+    ['model HTTP 500', () => post(JSON.stringify({ text: 'Call mom today' })), reply('{}', 500)],
+    ['model network error', () => post(JSON.stringify({ text: 'Call mom today' })), () => Promise.reject(new Error('down'))],
+    ['empty', () => post(JSON.stringify({ text: '   ' })), reply(found)],
+    ['too long', () => post('x'.repeat(20_001)), reply(found)],
+    ['GET', () => post('', TOKEN, 'GET'), reply(found)],
+    ['wrong token', () => post('hi', 'wrong-token-0123456789-xx'), reply(found)],
+  ];
+
+  it.each(cases)('%s', async (_name, make, f) => {
+    const v3 = load('v3-baseline.ts.txt', AI_ENV, jest.fn(f));
+    const nowFetch = jest.fn(f);
+    const now = load('index.ts', AI_ENV, nowFetch);
+    expect(await run(now.handler, make())).toEqual(await run(v3.handler, make()));
+    expect(now.inserts).toEqual(v3.inserts);
+    for (const [url] of nowFetch.mock.calls as unknown as Array<[string]>) expect(url).not.toContain('/audio/');
+  });
+});
+
+/* ------------------------------------------------------------- audio path --- */
+
+describe('audio clip upload', () => {
+  const AI_ENV = { ...BASE_ENV, AI_BASE_URL: 'https://ai.test/v1/', AI_MODEL: 'test-model', AI_API_KEY: 'test-key' };
+  const clip = (bytes = 1000, token: string | null = TOKEN) => {
+    const form = new FormData();
+    form.append('file', new Blob([new Uint8Array(bytes)], { type: 'audio/x-m4a' }), 'Recording.m4a');
+    return new Request('http://fn.test/capture', { method: 'POST', body: form, headers: token ? { 'x-capture-token': token } : {} });
+  };
+  /** Groq: the transcription endpoint answers `stt`, the chat endpoint answers `chat`. */
+  const provider = (stt: () => Promise<unknown>, chat = '{"items":[{"kind":"task","title":"Call mom","timeContext":"after Maghrib"}]}') =>
+    jest.fn((url: unknown) => String(url).endsWith('/audio/transcriptions')
+      ? stt()
+      : Promise.resolve(new Response(JSON.stringify({ choices: [{ message: { content: chat } }] }))));
+  const heard = (text: string) => () => Promise.resolve(new Response(JSON.stringify({ text })));
+
+  beforeEach(() => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    jest.setSystemTime(new Date('2026-12-12T18:00:00Z'));
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('transcribes, files the words like a typed note, and says what it heard', async () => {
+    const fetchMock = provider(heard(' Call mom after Maghrib. '));
+    const { handler, inserts } = load('index.ts', AI_ENV, fetchMock);
+    const out = await run(handler, clip());
+    expect(out).toEqual({ status: 200, body: { ok: true, ids: ['cap_' + Date.now().toString(36)], saved: '1 task', titles: ['Call mom'], heard: 'Call mom after Maghrib.' } });
+    expect(inserts).toHaveLength(1);
+
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, { headers: Record<string, string>; body: FormData }];
+    expect(url).toBe('https://ai.test/v1/audio/transcriptions');
+    expect(init.headers.Authorization).toBe('Bearer test-key');
+    expect(init.body.get('model')).toBe('whisper-large-v3-turbo');
+    expect(init.body.get('prompt')).toBe(brain.sttPrompt(VOCAB));
+    expect(init.body.get('language')).toBeNull();
+    expect((init.body.get('file') as File).name).toBe('Recording.m4a');
+    const chatBody = JSON.parse((fetchMock.mock.calls[1] as unknown as [string, { body: string }])[1].body);
+    expect(JSON.parse(chatBody.messages[1].content).capture).toBe('Call mom after Maghrib.');
+  });
+
+  it('the model comes from STT_MODEL when set', async () => {
+    const fetchMock = provider(heard('call mom'));
+    const { handler } = load('index.ts', { ...AI_ENV, STT_MODEL: 'whisper-large-v3' }, fetchMock);
+    await run(handler, clip());
+    expect((fetchMock.mock.calls[0] as unknown as [string, { body: FormData }])[1].body.get('model')).toBe('whisper-large-v3');
+  });
+
+  it('over 10 MB → 413, nothing sent anywhere', async () => {
+    const fetchMock = provider(heard('x'));
+    const { handler, inserts } = load('index.ts', AI_ENV, fetchMock);
+    expect(await run(handler, clip(10 * 1024 * 1024 + 1))).toEqual({ status: 413, body: { ok: false, error: 'audio over 10 MB' } });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(inserts).toEqual([]);
+  });
+
+  it.each([
+    ['HTTP 500', () => Promise.resolve(new Response('{"error":"x"}', { status: 500 }))],
+    ['network error', () => Promise.reject(new Error('down'))],
+    ['no AI key', null],
+  ])('transcription fails (%s) → 502, nothing saved', async (_name, stt) => {
+    const env = stt ? AI_ENV : { ...BASE_ENV, AI_BASE_URL: 'https://ai.test/v1' };
+    const fetchMock = provider(stt ?? heard('x'));
+    const { handler, inserts } = load('index.ts', env, fetchMock);
+    expect(await run(handler, clip())).toEqual({ status: 502, body: { ok: false, error: 'could not transcribe' } });
+    expect(inserts).toEqual([]);
+  });
+
+  it('a transcription slower than 10 s → 502, nothing saved', async () => {
+    let called!: () => void;
+    const fetchCalled = new Promise<void>((r) => { called = r; });
+    const hang = jest.fn((_url: unknown, init: unknown) => new Promise((_res, rej) => {
+      (init as { signal: AbortSignal }).signal.addEventListener('abort', () => rej(new Error('aborted')));
+      called();
+    }));
+    const { handler, inserts } = load('index.ts', AI_ENV, hang);
+    const pending = run(handler, clip());
+    await fetchCalled;
+    await jest.advanceTimersByTimeAsync(9_999);
+    await jest.advanceTimersByTimeAsync(1);
+    expect(await pending).toEqual({ status: 502, body: { ok: false, error: 'could not transcribe' } });
+    expect(hang).toHaveBeenCalledTimes(1);
+    expect(inserts).toEqual([]);
+  });
+
+  it('silence (empty transcript) saves nothing', async () => {
+    const { handler, inserts } = load('index.ts', AI_ENV, provider(heard('  ')));
+    expect(await run(handler, clip())).toEqual({ status: 400, body: { ok: false, error: 'empty note', heard: '' } });
+    expect(inserts).toEqual([]);
+  });
+
+  it('a mic check saves nothing and still says what it heard', async () => {
+    const { handler, inserts } = load('index.ts', AI_ENV, provider(heard('Testing, testing.')));
+    expect(await run(handler, clip())).toEqual({ status: 200, body: { ok: true, ids: [], saved: 'Nothing saved (mic check)', heard: 'Testing, testing.' } });
+    expect(inserts).toEqual([]);
+  });
+
+  it('a form with no file → 400; no token → 401', async () => {
+    const { handler } = load('index.ts', AI_ENV, provider(heard('x')));
+    const form = new FormData();
+    form.append('file', 'not a file');
+    const req = new Request('http://fn.test/capture', { method: 'POST', body: form, headers: { 'x-capture-token': TOKEN } });
+    expect(await run(handler, req)).toEqual({ status: 400, body: { ok: false, error: 'no audio file' } });
+    expect((await run(handler, clip(1000, null))).status).toBe(401);
   });
 });
