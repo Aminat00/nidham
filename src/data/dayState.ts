@@ -8,12 +8,15 @@
  */
 
 import type { CursorKey, CursorPos, ReadingEntry } from './ibadah';
+import { mergeRhythms, parseRhythms, type Rhythm } from './rhythms';
 
 export interface DayState {
   /** "<item id>|<YYYY-MM-DD>" for every tick ever made. */
   completions: string[];
   ibadahCursors: Partial<Record<CursorKey, CursorPos>>;
   readingLog: ReadingEntry[];
+  /** Her rhythms (item 10), removals included. Missing = never seeded (or written by an older app). */
+  rhythms?: Rhythm[];
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
@@ -32,6 +35,7 @@ export function parseDayState(raw: unknown): DayState {
     completions: Array.isArray(src.completions) ? src.completions.filter((c): c is string => typeof c === 'string') : [],
     ibadahCursors: cursors,
     readingLog: Array.isArray(src.readingLog) ? src.readingLog.filter(isEntry) : [],
+    rhythms: parseRhythms(src.rhythms),
   };
 }
 
@@ -46,6 +50,7 @@ const further = (a: CursorPos, b: CursorPos): CursorPos => (a.seg !== b.seg ? (a
  * Merge the phone's record with the cloud's. Nothing that either side recorded is dropped:
  *  - ticks: the union of both;
  *  - reading log: both sets of entries, and for the same reading on the same day the wider one;
+ *  - rhythms: per rhythm, the later edit (see mergeRhythms);
  *  - bookmarks: from the side that logged that reading most recently, or the further
  *    position when both logged it on the same day.
  *
@@ -79,5 +84,6 @@ export function mergeDayState(local: DayState, remote: DayState): DayState {
     completions: [...new Set([...local.completions, ...remote.completions])],
     ibadahCursors: cursors,
     readingLog: [...log.values()].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)), // newest first
+    rhythms: mergeRhythms(local.rhythms, remote.rhythms),
   };
 }

@@ -11,6 +11,7 @@ import type { Lang } from '../i18n/strings';
 import type { CursorKey, CursorPos, ReadingEntry } from '../data/ibadah';
 import type { FocusSession } from '../types/focus';
 import type { Backup } from './backup';
+import type { Rhythm } from '../data/rhythms';
 
 const LANG_KEY = 'nidham.lang.v1';
 
@@ -43,6 +44,8 @@ export interface PersistedState {
   readingLog?: ReadingEntry[];
   /** Timed sessions (the focus log). A running one has `stoppedAt: null`. */
   focusSessions?: FocusSession[];
+  /** Her rhythms (item 10), removals included. Missing = not seeded on this device yet. */
+  rhythms?: Rhythm[];
 }
 
 export async function loadState(userId?: string | null): Promise<PersistedState | null> {

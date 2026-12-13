@@ -93,6 +93,21 @@ export interface Strings {
   noStepsYet: string;
   emptyGoalsTitle: string;
   emptyGoals: string;
+  // Rhythms (repeating chores and care): Goals-tab list, edit sheet, Today rows
+  rhythmsZoneTitle: string; rhythmsZoneSub: string;
+  addRhythm: string;
+  newRhythm: string;
+  editRhythm: string;
+  rhythmTitlePh: string;
+  rhythmRepeats: string;   // section label, and the label of the "repeats" mark on Today
+  ruleWeekdays: string;
+  ruleEvery: string;
+  everyDaysTmpl: string;   // "every {n} days"
+  everyHint: string;
+  onSetDay: string;
+  areaSection: string;
+  rhythmNote: string;
+  rhythmNotePh: string;
   // Project interview
   planReady: string;
   projectCreated: string;
@@ -229,6 +244,20 @@ export const UI: Record<Lang, Strings> = {
     noStepsYet: 'No steps yet',
     emptyGoalsTitle: 'No goals or ideas yet',
     emptyGoals: 'Say a goal, or “idea: …”, in a capture — it lands here.',
+    rhythmsZoneTitle: 'Rhythms', rhythmsZoneSub: 'back on Today on their day',
+    addRhythm: 'Add a rhythm',
+    newRhythm: 'New rhythm',
+    editRhythm: 'Edit rhythm',
+    rhythmTitlePh: 'What to do',
+    rhythmRepeats: 'Repeats',
+    ruleWeekdays: 'On set days',
+    ruleEvery: 'Every few days',
+    everyDaysTmpl: 'every {n} days',
+    everyHint: 'Counted from the day it was done.',
+    onSetDay: 'On which day (optional)',
+    areaSection: 'Area',
+    rhythmNote: 'What it prepares for (optional)',
+    rhythmNotePh: 'e.g. for Friday night',
     backZoneTitle: 'Parked', backZoneSub: 'pull one in when ready',
     planReady: 'Here’s a plan — start with the first step.',
     projectCreated: 'Added to Projects.',
@@ -360,6 +389,20 @@ export const UI: Record<Lang, Strings> = {
     noStepsYet: 'Henüz adım yok',
     emptyGoalsTitle: 'Henüz hedef ya da fikir yok',
     emptyGoals: 'Yakalarken bir hedef ya da “fikir: …” söyle — burada belirir.',
+    rhythmsZoneTitle: 'Düzenli işler', rhythmsZoneSub: 'günü gelince Bugün’de',
+    addRhythm: 'Düzenli iş ekle',
+    newRhythm: 'Yeni düzenli iş',
+    editRhythm: 'Düzenli işi düzenle',
+    rhythmTitlePh: 'Ne yapılacak',
+    rhythmRepeats: 'Tekrar',
+    ruleWeekdays: 'Belirli günlerde',
+    ruleEvery: 'Birkaç günde bir',
+    everyDaysTmpl: '{n} günde bir',
+    everyHint: 'Yapıldığı günden itibaren sayılır.',
+    onSetDay: 'Hangi gün (isteğe bağlı)',
+    areaSection: 'Alan',
+    rhythmNote: 'Ne için hazırlık (isteğe bağlı)',
+    rhythmNotePh: 'ör. Cuma gecesi için',
     backZoneTitle: 'Beklemede', backZoneSub: 'hazır olunca çek',
     planReady: 'İşte bir plan — ilk adımla başla.',
     projectCreated: 'Projelere eklendi.',
@@ -491,6 +534,20 @@ export const UI: Record<Lang, Strings> = {
     noStepsYet: 'لا خطوات بعد',
     emptyGoalsTitle: 'لا أهداف ولا أفكار بعد',
     emptyGoals: 'قل هدفاً أو «فكرة: …» عند الالتقاط — سيظهر هنا.',
+    rhythmsZoneTitle: 'أعمال متكررة', rhythmsZoneSub: 'تعود إلى اليوم في موعدها',
+    addRhythm: 'أضف عملًا متكررًا',
+    newRhythm: 'عمل متكرر جديد',
+    editRhythm: 'تعديل العمل المتكرر',
+    rhythmTitlePh: 'ماذا ستفعل',
+    rhythmRepeats: 'يتكرر',
+    ruleWeekdays: 'في أيام محددة',
+    ruleEvery: 'كل بضعة أيام',
+    everyDaysTmpl: 'كل {n} أيام',
+    everyHint: 'يُحسب من يوم إنجازه.',
+    onSetDay: 'في أي يوم (اختياري)',
+    areaSection: 'المجال',
+    rhythmNote: 'استعدادًا لماذا (اختياري)',
+    rhythmNotePh: 'مثلًا: لليلة الجمعة',
     backZoneTitle: 'مؤجّل', backZoneSub: 'اسحبه عندما تكون مستعداً',
     planReady: 'إليك خطة — ابدأ بالخطوة الأولى.',
     projectCreated: 'أُضيف إلى المشاريع.',
