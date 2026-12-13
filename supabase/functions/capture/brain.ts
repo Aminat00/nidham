@@ -256,6 +256,47 @@ export function savedSummary(rows: Row[]): string {
   return said.length ? said.join(", ") : "Nothing saved";
 }
 
+/* ----------------------------------------------------------------- audio --- */
+
+/** Largest clip we take. Groq allows 25 MB; a minute of iPhone m4a is about 0.5 MB. */
+export const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
+
+/** A recorded clip comes as a form upload (iOS Shortcuts: Request Body = Form). */
+export const isMultipart = (contentType: string | null) => /^\s*multipart\/form-data\b/i.test(contentType ?? "");
+
+export const audioTooBig = (bytes: number) => bytes > MAX_AUDIO_BYTES;
+
+/** Her words, from vocab.json: groups of names (prayers, devotions, people). */
+export type Vocab = Record<string, string[]>;
+
+// Groq caps the prompt at 224 tokens. ponytail: a character cap, not a token count;
+// fine for a few dozen names, count tokens if the people list grows large.
+const MAX_PROMPT_CHARS = 600;
+
+/**
+ * The Whisper `prompt`: the names she says, spelled the way she writes them, so the
+ * transcript gets "Maghrib" and "Cevşen" right. No language is set, so mixed speech is
+ * auto-detected; this only nudges spelling.
+ */
+export function sttPrompt(vocab: Vocab): string {
+  const words = [...new Set(Object.values(vocab).flat().map((w) => w.trim()).filter(Boolean))];
+  let out = "";
+  for (const w of words) {
+    const next = out ? `${out}, ${w}` : w;
+    if (next.length + 1 > MAX_PROMPT_CHARS) break;
+    out = next;
+  }
+  return out ? out + "." : "";
+}
+
+export const STT_FAILED = { status: 502, body: { ok: false, error: "could not transcribe" } } as const;
+
+/** The transcription reply (null after an HTTP error or timeout) → the words heard, or the 502 to send. */
+export function heardOrError(reply: unknown): { text: string } | typeof STT_FAILED {
+  const text = (reply as { text?: unknown } | null)?.text;
+  return typeof text === "string" ? { text: text.trim() } : STT_FAILED;
+}
+
 /* ---------------------------------------------------------------- prompt --- */
 
 // Copy of CAPTURE_INBOX_PROMPT (src/agent/captureInboxPrompt.ts). Edit the app's file, then
