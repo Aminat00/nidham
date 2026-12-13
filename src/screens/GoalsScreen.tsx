@@ -4,14 +4,18 @@
  *     captured by voice is a shell with just a title until she breaks it down.
  *   • IDEAS — thoughts kept for later, newest first, each with "Make it a task" and
  *     "Make it a goal".
+ *   • RHYTHMS — her repeating chores and care (item 10): tap one to edit, or add one.
+ *     They live here, not in Profile, because they are her own list, like goals and ideas.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
 import Svg, { Circle, G } from 'react-native-svg';
 import { ProfileButton } from '../components/ProfileButton';
 import { ZoneHeader } from '../components/ZoneHeader';
-import { FolderIcon } from '../components/Icons';
+import { FolderIcon, PlusIcon, RepeatIcon } from '../components/Icons';
+import { RhythmSheet, rhythmWhen } from '../components/RhythmSheet';
+import type { Rhythm } from '../data/rhythms';
 import { amiri, colors, ff, fs, radius, space } from '../theme/tokens';
 import { row, textStart, writingDirection } from '../theme/rtl';
 import { useI18n } from '../i18n/I18nContext';
@@ -21,12 +25,13 @@ import { whenLabel } from '../utils/schedule';
 
 export function GoalsScreen({ onOpenProfile, onOpenProject }: { onOpenProfile: () => void; onOpenProject: (id: string) => void }) {
   const { strings, isRTL, lang } = useI18n();
-  const { projects, ideas, ideaToTask, ideaToGoal, progressOf, currentStepOf, projectMilestones } = useStore();
+  const { projects, ideas, ideaToTask, ideaToGoal, progressOf, currentStepOf, projectMilestones, rhythms } = useStore();
+  const [editing, setEditing] = useState<Rhythm | 'new' | null>(null);
   const empty = projects.length === 0 && ideas.length === 0;
   const start = { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) } as const;
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={[styles.content, empty && styles.contentEmpty]} showsVerticalScrollIndicator={false}>
+    <ScrollView style={styles.screen} contentContainerStyle={[styles.content, empty && rhythms.length === 0 && styles.contentEmpty]} showsVerticalScrollIndicator={false}>
       <View style={styles.headerBlock}>
         <View style={[styles.headerRow, { flexDirection: row(isRTL) }]}>
           <View style={[styles.titleRow, { flexDirection: row(isRTL) }]}>
@@ -113,6 +118,26 @@ export function GoalsScreen({ onOpenProfile, onOpenProject }: { onOpenProfile: (
           </View>
         </View>
       )}
+
+      <View style={styles.zone}>
+        <ZoneHeader tone="medium" title={strings.rhythmsZoneTitle} subtitle={strings.rhythmsZoneSub} count={rhythms.length} isRTL={isRTL} lang={lang} />
+        <View style={styles.rhythmCard}>
+          {rhythms.map((r, i) => (
+            <Pressable key={r.id} onPress={() => setEditing(r)} style={[styles.rhythmRow, { flexDirection: row(isRTL) }, i > 0 && styles.rhythmDivider]} accessibilityRole="button">
+              <RepeatIcon size={13} color={colors.green} />
+              <View style={styles.rhythmMain}>
+                <Text style={[styles.rhythmTitle, start]}>{r.title}</Text>
+                <Text style={[styles.rhythmMeta, start]}>{[rhythmWhen(r, lang), r.note].filter(Boolean).join(' · ')}</Text>
+              </View>
+            </Pressable>
+          ))}
+          <Pressable onPress={() => setEditing('new')} style={[styles.rhythmRow, { flexDirection: row(isRTL) }, rhythms.length > 0 && styles.rhythmDivider]} accessibilityRole="button">
+            <PlusIcon size={14} color={colors.green} />
+            <Text style={[styles.addText, start]}>{strings.addRhythm}</Text>
+          </Pressable>
+        </View>
+      </View>
+      <RhythmSheet rhythm={editing} onClose={() => setEditing(null)} />
     </ScrollView>
   );
 }
@@ -216,4 +241,13 @@ const styles = StyleSheet.create({
   ideaActions: { gap: 8, flexWrap: 'wrap' },
   action: { borderWidth: 1, borderColor: colors.green, borderRadius: radius.inner, paddingHorizontal: 12, paddingVertical: 7 },
   actionText: { fontSize: fs(12), fontFamily: ff('700'), color: colors.green },
+
+  // Rhythms — one card, a row each, "Add a rhythm" last
+  rhythmCard: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, paddingHorizontal: 14 },
+  rhythmRow: { alignItems: 'center', gap: 11, paddingVertical: 12 },
+  rhythmDivider: { borderTopWidth: 1, borderTopColor: colors.hairline2 },
+  rhythmMain: { flex: 1, gap: 2 },
+  rhythmTitle: { fontSize: fs(13.5), fontFamily: ff('600'), color: colors.ink },
+  rhythmMeta: { fontSize: fs(11.5), fontFamily: ff('500'), color: colors.muted2 },
+  addText: { flex: 1, fontSize: fs(13), fontFamily: ff('700'), color: colors.green },
 });

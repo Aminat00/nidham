@@ -4,6 +4,8 @@
  * tesbihat, its ākhira readings (bulleted rows) and its dunya tasks (a card). The
  * current prayer is a NOW strip + open node. Tap a checkbox to mark done; long-press
  * a dunya task to push it to tomorrow. Layout matches Nidham.dc.html.
+ * Rhythms (item 10) due today sit in their prayer window's card, after the tasks, with a
+ * repeat mark. Anything with no prayer window ("anytime") goes in a card above the timeline.
  */
 
 import React, { useMemo } from 'react';
@@ -12,6 +14,8 @@ import type { Item } from '../types/item';
 import { ProfileButton } from '../components/ProfileButton';
 import { RisaleToday } from '../components/RisaleToday';
 import { Badge, CheckBox, Dot, EnergyDot, TimelineNode } from '../components/primitives';
+import { RepeatIcon } from '../components/Icons';
+import type { DueRhythm } from '../data/rhythms';
 import { amiri, colors, ff, fs, space } from '../theme/tokens';
 import { row, startSide, textStart, writingDirection } from '../theme/rtl';
 import { useI18n } from '../i18n/I18nContext';
@@ -212,11 +216,11 @@ function deadlineLabel(item: Item, lang: Lang, today: string): string | null {
 }
 
 /** Dunya task card — grouped rows with checkbox, energy dot, urgent/deadline. */
-function DunyaCard({ items, onPush, onOpenTask, nextStepTitles }: { items: Item[]; onPush: (id: string) => void; onOpenTask: (id: string) => void; nextStepTitles: Record<string, string> }) {
+function DunyaCard({ items, rhythms, flush, onPush, onOpenTask, nextStepTitles }: { items: Item[]; rhythms: DueRhythm[]; flush?: boolean; onPush: (id: string) => void; onOpenTask: (id: string) => void; nextStepTitles: Record<string, string> }) {
   const { strings, lang, isRTL, today } = useDunya();
-  const { toggleDone } = useStore();
+  const { toggleDone, toggleRhythm } = useStore();
   return (
-    <View style={[styles.dunyaCard, indentStart(isRTL)]}>
+    <View style={[styles.dunyaCard, flush ? styles.dunyaFlush : indentStart(isRTL)]}>
       {items.map((item, i) => {
         const done = item.status === 'done';
         const urgent = item.urgency === 'now' && !done;
@@ -250,6 +254,26 @@ function DunyaCard({ items, onPush, onOpenTask, nextStepTitles }: { items: Item[
             </View>
             <Text style={styles.dunyaTime}>{digits(item.sortTime, lang)}</Text>
           </Pressable>
+        );
+      })}
+      {rhythms.map(({ rhythm, due, overdue, done }, i) => {
+        const ago = dayDiff(due, today);
+        return (
+          <View key={rhythm.id} style={[styles.dunyaRow, { flexDirection: row(isRTL) }, items.length + i > 0 && styles.dunyaDivider]}>
+            <CheckBox checked={done} onPress={() => toggleRhythm(rhythm.id)} size={18} />
+            <View accessible accessibilityLabel={strings.rhythmRepeats}><RepeatIcon size={11} color={colors.muted2} /></View>
+            <View style={styles.dunyaMain}>
+              <Text style={[styles.dunyaTitle, done && styles.mutedStrike, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]} numberOfLines={1}>
+                {rhythm.title}
+              </Text>
+              {(rhythm.note || overdue) && (
+                <View style={[styles.dunyaMetaRow, { flexDirection: row(isRTL) }]}>
+                  {rhythm.note ? <Text style={styles.dunyaMeta} numberOfLines={1}>{rhythm.note}</Text> : null}
+                  {overdue && <Badge label={`${strings.overdue} · ${ago === 1 ? strings.yesterday : fmt(strings.daysAgoTmpl, { n: digits(ago, lang) })}`} tone="deadline" />}
+                </View>
+              )}
+            </View>
+          </View>
         );
       })}
     </View>
@@ -294,7 +318,7 @@ export function TodayScreen({ onOpenProfile, onOpenTask }: { onOpenProfile: () =
   const { live, loading: locating } = usePrayerTimes();
   const { hijriOffset } = useSettings();
   const { user } = useAuth();
-  const { today, itemsForDay } = store;
+  const { today, itemsForDay, rhythmsToday } = store;
 
   const dayItems = itemsForDay(today);
   // Witr is grouped inside the ʿIshāʾ block (below), not a separate timeline anchor.
@@ -319,7 +343,8 @@ export function TodayScreen({ onOpenProfile, onOpenTask }: { onOpenProfile: () =
   const dateLine = dateLineText(lang, strings.dateLine, hijriOffset);
 
   const plannedTasks = dayItems.filter((i) => PLANNED.has(i.category));
-  const doneCount = plannedTasks.filter((t) => t.status === 'done').length;
+  const doneCount = plannedTasks.filter((t) => t.status === 'done').length + rhythmsToday.filter((r) => r.done).length;
+  const plannedCount = plannedTasks.length + rhythmsToday.length;
 
   // Real, computed day load — worldly tasks only, no sentiment.
   const dunyaToday = plannedTasks.filter((t) => isLoadBearing(t));
@@ -328,7 +353,7 @@ export function TodayScreen({ onOpenProfile, onOpenTask }: { onOpenProfile: () =
   const totalMin = openDunya.reduce((n, t) => n + estimateMin(t.note), 0);
   const overCap = deepPending > DEEP_CAP;
 
-  const dayLoad: string[] = [`${digits(doneCount, lang)} / ${digits(plannedTasks.length, lang)}${strings.done}`];
+  const dayLoad: string[] = [`${digits(doneCount, lang)} / ${digits(plannedCount, lang)}${strings.done}`];
   if (deepPending > 0) dayLoad.push(`${digits(deepPending, lang)} ${strings.deepLabel}`);
   if (totalMin > 0) dayLoad.push(`~${fmtDur(totalMin, lang)}`);
 
@@ -341,6 +366,11 @@ export function TodayScreen({ onOpenProfile, onOpenTask }: { onOpenProfile: () =
   }
 
   const childrenFor = (p: Item) => (p.id === `p_${p.window}` ? dayItems.filter((i) => i.category !== 'prayer' && i.window === p.window) : []);
+  const isDunya = (i: Item) => i.category === 'task' || i.category === 'errand' || i.category === 'project' || i.category === 'step';
+  // No prayer block of its own ("anytime", or a loose window like "morning"): the Anytime card.
+  const inBlock = (w: Item['window']) => prayers.some((p) => p.id === `p_${w}`);
+  const anytimeTasks = dayItems.filter((i) => isDunya(i) && !inBlock(i.window));
+  const anytimeRhythms = rhythmsToday.filter((r) => !inBlock(r.rhythm.window));
 
   const handlePush = (id: string) => store.pushToTomorrow(id);
 
@@ -370,7 +400,7 @@ export function TodayScreen({ onOpenProfile, onOpenTask }: { onOpenProfile: () =
         {/* Flow header — the real, computed day load (or "Only prayers today"). */}
         <View style={[styles.flowHeader, { flexDirection: row(isRTL) }]}>
           <Text style={styles.flowTitle}>{strings.flowTitle}</Text>
-          {dunyaToday.length === 0 ? (
+          {dunyaToday.length === 0 && rhythmsToday.length === 0 ? (
             <Text style={styles.flowCount}>{strings.onlyPrayers}</Text>
           ) : (
             <View style={[styles.loadRow, { flexDirection: row(isRTL) }]}>
@@ -380,6 +410,14 @@ export function TodayScreen({ onOpenProfile, onOpenTask }: { onOpenProfile: () =
           )}
         </View>
 
+        <View style={styles.flow}>
+        {anytimeTasks.length + anytimeRhythms.length > 0 && (
+          <View style={styles.anytime}>
+            <Text style={[styles.anytimeLabel, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}>{strings.anytimeToday}</Text>
+            <DunyaCard items={anytimeTasks} rhythms={anytimeRhythms} flush onPush={handlePush} onOpenTask={onOpenTask} nextStepTitles={nextStepTitles} />
+          </View>
+        )}
+
         {/* Timeline */}
         <View style={styles.timeline}>
           <View style={[styles.spine, { [startSide(isRTL)]: 14 }]} pointerEvents="none" />
@@ -387,7 +425,8 @@ export function TodayScreen({ onOpenProfile, onOpenTask }: { onOpenProfile: () =
             const children = childrenFor(p);
             const tesbihat = children.find((c) => c.category === 'tesbihat');
             const akhira = children.filter((c) => c.category === 'wird');
-            const dunya = children.filter((c) => c.category === 'task' || c.category === 'errand' || c.category === 'project' || c.category === 'step');
+            const dunya = children.filter(isDunya);
+            const rhythms = rhythmsToday.filter((r) => r.rhythm.window === p.window && p.id === `p_${p.window}`);
             return (
               <View key={p.id}>
                 <PrayerRow item={p} time={timeOf(p)} isCurrent={active.mode === 'now' && prayerKeyFromId(p.id) === active.key} isNext={active.mode === 'next' && prayerKeyFromId(p.id) === active.key} />
@@ -396,10 +435,11 @@ export function TodayScreen({ onOpenProfile, onOpenTask }: { onOpenProfile: () =
                 {akhira.map((a) => (
                   <AkhiraRow key={a.id} item={a} />
                 ))}
-                {dunya.length > 0 && <DunyaCard items={dunya} onPush={handlePush} onOpenTask={onOpenTask} nextStepTitles={nextStepTitles} />}
+                {dunya.length + rhythms.length > 0 && <DunyaCard items={dunya} rhythms={rhythms} onPush={handlePush} onOpenTask={onOpenTask} nextStepTitles={nextStepTitles} />}
               </View>
             );
           })}
+        </View>
         </View>
       </ScrollView>
 
@@ -449,6 +489,9 @@ const styles = StyleSheet.create({
   loadRow: { alignItems: 'baseline', gap: 5 },
   overCap: { fontSize: fs(12), fontFamily: ff('700'), color: colors.rust },
 
+  flow: { gap: 14 },
+  anytime: { gap: 7 },
+  anytimeLabel: { fontSize: fs(11), fontFamily: ff('700'), color: colors.muted2, letterSpacing: 0.6, paddingHorizontal: 2 },
   timeline: { position: 'relative' },
   spine: { position: 'absolute', top: 16, bottom: 14, width: 2, backgroundColor: colors.timeline, borderRadius: 2 },
 
@@ -475,6 +518,7 @@ const styles = StyleSheet.create({
   akhiraMeta: { fontSize: fs(11), fontFamily: ff('500'), color: colors.faint, marginStart: 13, marginTop: 1 },
 
   dunyaCard: { marginTop: 8, marginBottom: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 2 },
+  dunyaFlush: { marginTop: 0, marginBottom: 0 },
   dunyaRow: { alignItems: 'center', gap: 11, paddingVertical: 10 },
   dunyaDivider: { borderTopWidth: 1, borderTopColor: colors.hairline2 },
   dunyaMain: { flex: 1, gap: 2 },
