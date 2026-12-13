@@ -13,7 +13,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
-  INBOX_PROMPT, MAX_LEN, OWNER_FALLBACK, STT_FAILED, audioTooBig, heardOrError, isMultipart, isPureNoise,
+  INBOX_PROMPT, MAX_LEN, OWNER_FALLBACK, audioTooBig, heardOrError, isMultipart, isPureNoise,
   keywordRow, keywordSaved, riyadhToday, rowsFromReply, savedSummary, sttPrompt, type Row,
 } from "./brain.ts";
 import vocab from "./vocab.json" with { type: "json" };
