@@ -5,6 +5,7 @@
 import type { Item, Window } from '../types/item';
 import type { CaptureTask } from '../agent/captureContract';
 import { addDays, weekdayIndex } from '../utils/dates';
+import { sanitizeEstimateMin } from '../data/estimate';
 import type { AgentContext } from '../agent/contract';
 import type { SchedulableSubtask, SchedulePlacement } from '../agent/scheduleContract';
 
@@ -58,6 +59,20 @@ export function scheduledFields(input: ScheduleInput, times: Times): Pick<Item, 
   return { day: input.date, window, time, sortTime, status: 'pending' };
 }
 
+/** Long-press "push to tomorrow": same task, one day later. Unscheduled items are left alone. */
+export function pushedToTomorrow(item: Item): Item {
+  return item.day ? { ...item, status: 'pushed', day: addDays(item.day, 1) } : item;
+}
+
+/**
+ * Whether an item belongs on a given day's Today list. The date alone decides: pushing
+ * already moved the item off today. Hiding `pushed` here too kept pushed tasks hidden on
+ * the day they were pushed to, and since nothing resets that status, they never came back.
+ */
+export function isOnDay(item: Item, day: string): boolean {
+  return item.day === day;
+}
+
 /** Build an Item from a parsed capture. Unscheduled by default; pass `schedule` to place it. */
 export function captureTaskToItem(
   task: CaptureTask,
@@ -73,6 +88,10 @@ export function captureTaskToItem(
     sortTime: '10:00',
     urgency: task.urgency,
     energy: task.energy,
+    // Sanitize the agent's raw number (rejects 0/negative/NaN/non-finite, rounds, clamps to
+    // a day) before falling back to an energy-shaped default, so EVERY item has a usable estimate.
+    estimateMin: sanitizeEstimateMin(task.estimateMin) ?? (task.energy === 'deep' ? 60 : task.energy === 'admin' ? 15 : 30),
+    estimateSource: 'agent',
     status: 'pending',
     ...(task.timeContext ? { timeContext: task.timeContext } : {}),
   };
@@ -81,6 +100,16 @@ export function captureTaskToItem(
 
 export const LOAD_CAP = 3;
 export const HORIZON_DAYS = 7;
+
+/**
+ * What actually consumes a day's capacity. The prayer-anchored day flow (prayers,
+ * their tesbihat, the ākhira wird) is the *frame* of the day, not work scheduled into
+ * it — counting those against LOAD_CAP made every day full on a fresh install, so
+ * nothing could ever be scheduled today. One definition, used by the store's busy map,
+ * the local scheduler and Today's load line.
+ */
+export const LOAD_CATEGORIES = new Set<Item['category']>(['task', 'errand', 'project', 'step']);
+export const isLoadBearing = (i: { category: Item['category'] }): boolean => LOAD_CATEGORIES.has(i.category);
 
 const WEEKDAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 

@@ -1,5 +1,7 @@
 # Agentic PM System — Research-backed Planner + Auto-Scheduler — Design
 
+> **Superseded (2026-11-02).** What's being built is tracked in [ROADMAP.md](../../../ROADMAP.md). Where this doc disagrees with the October design (`2026-10-01-nidham-system-design.md`), the October design wins.
+
 Date: 2026-07-21
 Status: Approved (brainstorming) — ready for implementation plan
 

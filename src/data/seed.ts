@@ -10,7 +10,7 @@
 import type { Item } from '../types/item';
 import type { Lang } from '../i18n/strings';
 import { digits } from '../i18n/strings';
-import { TODAY, PRAYER_TIMES, NIGHT_TIMES } from './demo';
+import { PRAYER_TIMES, NIGHT_TIMES } from './demo';
 import { buildInitialFeed } from './samplePlan';
 import { flattenResponse } from '../state/flatten';
 import { PrayerKey } from './prayers';
@@ -46,13 +46,13 @@ function notes(lang: Lang): Record<string, string> {
 
 /* ------------------------------------------------------------- item makers --- */
 
-function prayer(key: PrayerKey, sortTime: string, status: Item['status']): Item {
+function prayer(key: PrayerKey, sortTime: string, today: string): Item {
   const window = (key === 'tahajjud' ? 'fajr' : key === 'witr' ? 'isha' : key) as Item['window'];
-  return { id: `p_${key}`, title: key, category: 'prayer', day: TODAY, window, sortTime, urgency: 'today', energy: 'light', status, protected: true };
+  return { id: `p_${key}`, title: key, category: 'prayer', day: today, window, sortTime, urgency: 'today', energy: 'light', status: 'pending', protected: true };
 }
 
-function tesbihat(key: PrayerKey, sortTime: string, status: Item['status']): Item {
-  return { id: `t_${key}`, title: `${key} tesbihat`, category: 'tesbihat', day: TODAY, window: key as Item['window'], sortTime, urgency: 'today', energy: 'light', parentId: `p_${key}`, status };
+function tesbihat(key: PrayerKey, sortTime: string, today: string): Item {
+  return { id: `t_${key}`, title: `${key} tesbihat`, category: 'tesbihat', day: today, window: key as Item['window'], sortTime, urgency: 'today', energy: 'light', parentId: `p_${key}`, status: 'pending' };
 }
 
 interface TaskDef {
@@ -67,13 +67,13 @@ interface TaskDef {
   dueDate?: string;
 }
 
-function task(def: TaskDef, lang: Lang, N: Record<string, string>): Item {
+function task(def: TaskDef, lang: Lang, N: Record<string, string>, today: string): Item {
   const key = def.id;
   return {
     id: `x_${def.id}`,
     title: g(TITLES[key], lang),
     category: def.cat,
-    day: TODAY,
+    day: today,
     window: def.window,
     sortTime: def.sortTime,
     urgency: def.urgency ?? 'today',
@@ -87,40 +87,41 @@ function task(def: TaskDef, lang: Lang, N: Record<string, string>): Item {
 
 /* ------------------------------------------------------------------ build --- */
 
-export function buildSeed(lang: Lang): { items: Item[]; capturedIds: string[] } {
+export function buildSeed(lang: Lang, today: string): { items: Item[]; capturedIds: string[] } {
   const N = notes(lang);
 
   const prayers: Item[] = [
-    prayer('tahajjud', NIGHT_TIMES.tahajjud, 'done'),
-    prayer('fajr', PRAYER_TIMES.fajr, 'done'),
-    prayer('dhuhr', PRAYER_TIMES.dhuhr, 'pending'),
-    prayer('asr', PRAYER_TIMES.asr, 'pending'),
-    prayer('maghrib', PRAYER_TIMES.maghrib, 'pending'),
-    prayer('isha', PRAYER_TIMES.isha, 'pending'),
-    prayer('witr', NIGHT_TIMES.witr, 'pending'),
+    prayer('tahajjud', NIGHT_TIMES.tahajjud, today),
+    prayer('fajr', PRAYER_TIMES.fajr, today),
+    prayer('dhuhr', PRAYER_TIMES.dhuhr, today),
+    prayer('asr', PRAYER_TIMES.asr, today),
+    prayer('maghrib', PRAYER_TIMES.maghrib, today),
+    prayer('isha', PRAYER_TIMES.isha, today),
+    prayer('witr', NIGHT_TIMES.witr, today),
   ];
 
-  // Tesbihat for the five daily prayers (fajr done, rest pending).
+  // Tesbihat for the five daily prayers. The seed never ships completion —
+  // a fresh day always starts untouched; what you finished lives in the completion log.
   const tesbihats: Item[] = [
-    tesbihat('fajr', '04:25', 'done'),
-    tesbihat('dhuhr', '13:05', 'pending'),
-    tesbihat('asr', '16:33', 'pending'),
-    tesbihat('maghrib', '19:17', 'pending'),
-    tesbihat('isha', '20:44', 'pending'),
+    tesbihat('fajr', '04:25', today),
+    tesbihat('dhuhr', '13:05', today),
+    tesbihat('asr', '16:33', today),
+    tesbihat('maghrib', '19:17', today),
+    tesbihat('isha', '20:44', today),
   ];
 
   // Only the spiritual ākhira readings are seeded now — the worldly demo tasks
   // (email/thesis/groceries) were removed so Today starts clean.
   const taskDefs: TaskDef[] = [
-    { id: 'wird', cat: 'wird', window: 'fajr', sortTime: '04:45', status: 'done', energy: 'light' },
+    { id: 'wird', cat: 'wird', window: 'fajr', sortTime: '04:45', status: 'pending', energy: 'light' },
     // Qurʾān (1 juz) sits in the Fajr block right after the morning wird — Risale-i Nur is hidden for now.
     { id: 'quran', cat: 'wird', window: 'fajr', sortTime: '05:10', status: 'pending', energy: 'light' },
     { id: 'muhasaba', cat: 'wird', window: 'isha', sortTime: '21:00', status: 'pending', energy: 'light' },
   ];
-  const tasks = taskDefs.map((d) => task(d, lang, N));
+  const tasks = taskDefs.map((d) => task(d, lang, N, today));
 
   // Pre-scheduled Capture feed (other days).
-  const feed = buildInitialFeed(TODAY, lang);
+  const feed = buildInitialFeed(today, lang);
   const { items: feedItems } = flattenResponse({ summary: '', items: feed.items });
 
   return { items: [...prayers, ...tesbihats, ...tasks, ...feedItems], capturedIds: feed.ids };

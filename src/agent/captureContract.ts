@@ -14,6 +14,7 @@ export interface CaptureTask {
   category: 'task' | 'errand';
   urgency: Urgency;
   energy: Energy;
+  estimateMin?: number;           // agent's guess in minutes; omitted when it can't tell
   timeContext?: string;          // verbatim-ish time the user mentioned, or omitted
   scheduleToday?: boolean;       // true ONLY when the user clearly said "today"/"tonight"
 }

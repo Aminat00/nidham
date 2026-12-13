@@ -79,6 +79,10 @@ export interface Item {
   time?: string | null;
   /** Quiet context: the time the user spoke at capture ("weekends or Wednesday"). Not a schedule. */
   timeContext?: string;
+  /** Planned duration in MINUTES. The brain fills a window's free-minutes budget with these. */
+  estimateMin?: number | null;
+  /** Who set the estimate. 'user' is never overwritten by estimate-learning. */
+  estimateSource?: 'agent' | 'user';
   /** Set on steps → points to their project Item. */
   parentId?: string | null;
   /**

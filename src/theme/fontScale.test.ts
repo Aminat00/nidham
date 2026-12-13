@@ -8,7 +8,7 @@ describe('scaleFont', () => {
 
   it('scales native sizes up and snaps to the nearest 0.5', () => {
     expect(NATIVE_FONT_SCALE).toBeGreaterThan(1);
-    expect(scaleFont(16, false)).toBe(17.5); // 16 * 1.08 = 17.28 -> 17.5
-    expect(scaleFont(10, false)).toBe(11);   // 10 * 1.08 = 10.8  -> 11
+    expect(scaleFont(16, false)).toBe(20);   // 16 * 1.25 = 20
+    expect(scaleFont(11, false)).toBe(14);   // 11 * 1.25 = 13.75 -> 14
   });
 });

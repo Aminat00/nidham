@@ -1,5 +1,7 @@
 # Agentic PM System Implementation Plan
 
+> **Superseded (2026-11-02).** Kept for history. What's being built is tracked in [ROADMAP.md](../../../ROADMAP.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Upgrade the Project agent into a research-backed PM that produces day-sized subtasks and add a Scheduler agent that auto-schedules them onto days + prayer windows.

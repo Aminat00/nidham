@@ -48,12 +48,17 @@ export interface Strings {
   onlyPrayers: string;  // day line when nothing worldly is due today
   // manual controls
   pushToTomorrow: string;
+  // stop-before-salah reminder (phone notification)
+  salahChannel: string; // the Android notification category name
+  salahSoonTitle: string; // "{prayer} in {n} min · {time}"
+  salahSoonBody: string;
   pushedToast: string;
   undo: string;
   // nav
   navToday: string;
   navCapture: string;
   navTasks: string;
+  navIbadah: string;
   // Tasks backlog
   tasksTitle: string;
   tasksIntro: string;
@@ -94,6 +99,20 @@ export interface Strings {
   dayLabel: string;
   pickDate: string;
   setExactTime: string;
+  editTaskKicker: string;
+  whichDay: string;
+  prayerWindowSection: string;
+  pinExactTime: string;
+  reminderTime: string;
+  saveChanges: string;
+  energyDeep: string;
+  energyLight: string;
+  energyAdmin: string;
+  anytimeToday: string;
+  noFixedWindow: string;
+  exactOnSub: string;
+  exactOffSub: string;
+  windowHint: string;      // "Do it any time in this window"
   save: string;
   markDone: string;
   deleteTask: string;
@@ -105,6 +124,30 @@ export interface Strings {
   unscheduleLabel: string;
   prevDay: string;
   nextDay: string;
+  calGregorian: string;
+  calHijri: string;
+  calThisWeekend: string;
+  calNextWeek: string;
+  calInTwoWeeks: string;
+  yesterday: string;
+  inDaysTmpl: string;   // "in {n} days"
+  daysAgoTmpl: string;  // "{n} days ago"
+  ahSuffix: string;     // Hijri-year suffix, e.g. " AH"
+  placeNone: string;        // no place for prayer times yet (Today + Profile)
+  placeChoose: string;      // Today: opens Profile to choose one
+  placeFromPhone: string;   // "Times for {place}, from the phone's location"
+  placeChosen: string;      // "Times for {place}" (a city chosen in Profile)
+  placeUseLocation: string;
+  placeCityHint: string;    // city search placeholder
+  placeSet: string;
+  placeNotFound: string;
+  asrRule: string;
+  asrStandard: string;
+  asrHanafi: string;
+  hijriCalendar: string;
+  hijriUmmAlQura: string;
+  hijriEarlier: string;     // Umm al-Qura minus one day
+  hijriLater: string;       // Umm al-Qura plus one day
 }
 
 export const UI: Record<Lang, Strings> = {
@@ -137,11 +180,15 @@ export const UI: Record<Lang, Strings> = {
     overCapacity: 'over capacity',
     onlyPrayers: 'Only prayers today',
     pushToTomorrow: 'Push to tomorrow',
+    salahChannel: 'Salah reminders',
+    salahSoonTitle: '{prayer} in {n} min · {time}',
+    salahSoonBody: 'Stop here and prepare for salah.',
     pushedToast: 'Moved to tomorrow.',
     undo: 'Undo',
     navToday: 'Today',
     navCapture: 'Capture',
     navTasks: 'Tasks',
+    navIbadah: 'Ibadah',
     tasksTitle: 'Tasks',
     tasksIntro: 'Everything you captured — parked by area until you’re ready.',
     projectsSection: 'Projects',
@@ -175,6 +222,20 @@ export const UI: Record<Lang, Strings> = {
     dayLabel: 'Day',
     pickDate: 'Pick a date',
     setExactTime: 'Set exact time',
+    editTaskKicker: 'Edit task',
+    whichDay: 'Which day',
+    prayerWindowSection: 'Prayer window',
+    pinExactTime: 'Pin an exact time?',
+    reminderTime: 'Reminder time',
+    saveChanges: 'Save changes',
+    energyDeep: 'Deep focus',
+    energyLight: 'Light',
+    energyAdmin: 'Admin',
+    anytimeToday: 'Anytime today',
+    noFixedWindow: 'No fixed window — Nidham fits it in',
+    exactOnSub: 'A reminder will fire at this time',
+    exactOffSub: 'Off — Nidham picks a free slot',
+    windowHint: 'Do it any time in this window',
     save: 'Save',
     markDone: 'Mark done',
     deleteTask: 'Delete',
@@ -186,6 +247,30 @@ export const UI: Record<Lang, Strings> = {
     unscheduleLabel: 'Unschedule',
     prevDay: 'Previous day',
     nextDay: 'Next day',
+    calGregorian: 'Gregorian',
+    calHijri: 'Hijri',
+    calThisWeekend: 'This weekend',
+    calNextWeek: 'Next week',
+    calInTwoWeeks: 'In 2 weeks',
+    yesterday: 'Yesterday',
+    inDaysTmpl: 'in {n} days',
+    daysAgoTmpl: '{n} days ago',
+    ahSuffix: ' AH',
+    placeNone: 'No place for prayer times yet',
+    placeChoose: 'Choose place',
+    placeFromPhone: 'Times for {place}, from the phone’s location',
+    placeChosen: 'Times for {place}',
+    placeUseLocation: 'Use my location',
+    placeCityHint: 'City',
+    placeSet: 'Set',
+    placeNotFound: 'City not found',
+    asrRule: 'Asr time',
+    asrStandard: 'Standard (Shafiʿi, Maliki, Hanbali)',
+    asrHanafi: 'Hanafi',
+    hijriCalendar: 'Hijri date',
+    hijriUmmAlQura: 'Umm al-Qura',
+    hijriEarlier: 'Umm al-Qura, 1 day earlier',
+    hijriLater: 'Umm al-Qura, 1 day later',
   },
   tr: {
     capTitle: 'Yakala',
@@ -216,11 +301,15 @@ export const UI: Record<Lang, Strings> = {
     overCapacity: 'kapasite aşıldı',
     onlyPrayers: 'Bugün sadece namazlar',
     pushToTomorrow: 'Yarına ertele',
+    salahChannel: 'Namaz hatırlatmaları',
+    salahSoonTitle: '{prayer} {n} dk sonra · {time}',
+    salahSoonBody: 'Burada dur, namaza hazırlan.',
     pushedToast: 'Yarına taşındı.',
     undo: 'Geri al',
     navToday: 'Bugün',
     navCapture: 'Yakala',
     navTasks: 'Görevler',
+    navIbadah: 'İbadet',
     tasksTitle: 'Görevler',
     tasksIntro: 'Yakaladığın her şey — hazır olana dek alanına göre bekliyor.',
     projectsSection: 'Projeler',
@@ -254,6 +343,20 @@ export const UI: Record<Lang, Strings> = {
     dayLabel: 'Gün',
     pickDate: 'Tarih seç',
     setExactTime: 'Kesin saat belirle',
+    editTaskKicker: 'Görevi düzenle',
+    whichDay: 'Hangi gün',
+    prayerWindowSection: 'Namaz vakti',
+    pinExactTime: 'Kesin saat sabitlensin mi?',
+    reminderTime: 'Hatırlatma saati',
+    saveChanges: 'Değişiklikleri kaydet',
+    energyDeep: 'Derin odak',
+    energyLight: 'Hafif',
+    energyAdmin: 'İdari',
+    anytimeToday: 'Bugün herhangi bir zaman',
+    noFixedWindow: 'Sabit vakit yok — Nidham yerleştirir',
+    exactOnSub: 'Bu saatte bir hatırlatma gelir',
+    exactOffSub: 'Kapalı — Nidham boş bir slot seçer',
+    windowHint: 'Bu vakit içinde istediğin zaman yap',
     save: 'Kaydet',
     markDone: 'Tamamlandı',
     deleteTask: 'Sil',
@@ -265,6 +368,30 @@ export const UI: Record<Lang, Strings> = {
     unscheduleLabel: 'Programdan çıkar',
     prevDay: 'Önceki gün',
     nextDay: 'Sonraki gün',
+    calGregorian: 'Miladi',
+    calHijri: 'Hicri',
+    calThisWeekend: 'Bu hafta sonu',
+    calNextWeek: 'Gelecek hafta',
+    calInTwoWeeks: '2 hafta sonra',
+    yesterday: 'Dün',
+    inDaysTmpl: '{n} gün sonra',
+    daysAgoTmpl: '{n} gün önce',
+    ahSuffix: ' H',
+    placeNone: 'Namaz vakitleri için henüz yer yok',
+    placeChoose: 'Yer seç',
+    placeFromPhone: 'Vakitler {place} için, telefonun konumundan',
+    placeChosen: 'Vakitler {place} için',
+    placeUseLocation: 'Konumumu kullan',
+    placeCityHint: 'Şehir',
+    placeSet: 'Ayarla',
+    placeNotFound: 'Şehir bulunamadı',
+    asrRule: 'İkindi vakti',
+    asrStandard: 'Asr-ı evvel (Şafiî, Mâlikî, Hanbelî)',
+    asrHanafi: 'Asr-ı sânî (Hanefî)',
+    hijriCalendar: 'Hicri tarih',
+    hijriUmmAlQura: 'Ümmü’l-Kurâ',
+    hijriEarlier: 'Ümmü’l-Kurâ, 1 gün önce',
+    hijriLater: 'Ümmü’l-Kurâ, 1 gün sonra',
   },
   ar: {
     capTitle: 'التقاط',
@@ -295,11 +422,15 @@ export const UI: Record<Lang, Strings> = {
     overCapacity: 'فوق الطاقة',
     onlyPrayers: 'اليوم صلوات فقط',
     pushToTomorrow: 'أجّل إلى الغد',
+    salahChannel: 'تنبيهات الصلاة',
+    salahSoonTitle: '{prayer} بعد {n} دقيقة · {time}',
+    salahSoonBody: 'توقّف هنا واستعدّ للصلاة.',
     pushedToast: 'نُقلت إلى الغد.',
     undo: 'تراجع',
     navToday: 'اليوم',
     navCapture: 'التقاط',
     navTasks: 'المهام',
+    navIbadah: 'عبادة',
     tasksTitle: 'المهام',
     tasksIntro: 'كل ما التقطته — مُرتّب حسب المجال حتى تكون مستعدًّا.',
     projectsSection: 'المشاريع',
@@ -333,6 +464,20 @@ export const UI: Record<Lang, Strings> = {
     dayLabel: 'اليوم',
     pickDate: 'اختر تاريخًا',
     setExactTime: 'حدّد وقتًا دقيقًا',
+    editTaskKicker: 'تعديل المهمة',
+    whichDay: 'أي يوم',
+    prayerWindowSection: 'وقت الصلاة',
+    pinExactTime: 'تثبيت وقت دقيق؟',
+    reminderTime: 'وقت التذكير',
+    saveChanges: 'حفظ التغييرات',
+    energyDeep: 'تركيز عميق',
+    energyLight: 'خفيف',
+    energyAdmin: 'إداري',
+    anytimeToday: 'في أي وقت اليوم',
+    noFixedWindow: 'لا وقت ثابت — يرتّبه نِظام',
+    exactOnSub: 'سيصلك تذكير في هذا الوقت',
+    exactOffSub: 'مغلق — يختار نِظام وقتاً فارغاً',
+    windowHint: 'افعلها في أي وقت ضمن هذه النافذة',
     save: 'حفظ',
     markDone: 'تمّ',
     deleteTask: 'حذف',
@@ -344,6 +489,30 @@ export const UI: Record<Lang, Strings> = {
     unscheduleLabel: 'إلغاء الجدولة',
     prevDay: 'اليوم السابق',
     nextDay: 'اليوم التالي',
+    calGregorian: 'ميلادي',
+    calHijri: 'هجري',
+    calThisWeekend: 'نهاية الأسبوع',
+    calNextWeek: 'الأسبوع القادم',
+    calInTwoWeeks: 'بعد أسبوعين',
+    yesterday: 'أمس',
+    inDaysTmpl: 'بعد {n} يومًا',
+    daysAgoTmpl: 'قبل {n} يومًا',
+    ahSuffix: ' هـ',
+    placeNone: 'لا يوجد مكان لمواقيت الصلاة بعد',
+    placeChoose: 'اختر المكان',
+    placeFromPhone: 'أوقات {place}، حسب موقع الهاتف',
+    placeChosen: 'أوقات {place}',
+    placeUseLocation: 'استخدم موقعي',
+    placeCityHint: 'المدينة',
+    placeSet: 'تعيين',
+    placeNotFound: 'لم يتم العثور على المدينة',
+    asrRule: 'وقت العصر',
+    asrStandard: 'الجمهور (الشافعي والمالكي والحنبلي)',
+    asrHanafi: 'الحنفي',
+    hijriCalendar: 'التاريخ الهجري',
+    hijriUmmAlQura: 'أم القرى',
+    hijriEarlier: 'أم القرى، قبل يوم',
+    hijriLater: 'أم القرى، بعد يوم',
   },
 };
 

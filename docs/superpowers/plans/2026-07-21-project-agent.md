@@ -1,5 +1,7 @@
 # Project Agent & Tasks Backlog — Implementation Plan
 
+> **Superseded (2026-11-02).** Kept for history. What's being built is tracked in [ROADMAP.md](../../../ROADMAP.md).
+
 > **For agentic workers:** implement task-by-task, commit after each. Steps use `- [ ]`.
 
 **Goal:** Add the MVP agentic centerpiece — a talk-to-Nidham Project agent (adaptive

@@ -18,7 +18,11 @@
       "bundleIdentifier": "com.nidham.app"
     },
     "android": {
-      "package": "com.nidham.app"
+      "package": "com.nidham.app",
+      "permissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.USE_EXACT_ALARM"
+      ]
     },
     "web": {
       "bundler": "metro"
@@ -26,7 +30,8 @@
     "extra": {},
     "plugins": [
       "expo-font",
-      "expo-audio"
+      "expo-audio",
+      "expo-notifications"
     ]
   }
 }

@@ -11,7 +11,8 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
 import { ProfileButton } from '../components/ProfileButton';
 import { WindowPicker } from '../components/WindowPicker';
-import { ListIcon } from '../components/Icons';
+import { ListIcon, FolderIcon } from '../components/Icons';
+import Svg, { Circle, G } from 'react-native-svg';
 import { amiri, colors, ff, fs, radius, space } from '../theme/tokens';
 import { row, textStart, writingDirection } from '../theme/rtl';
 import { useI18n } from '../i18n/I18nContext';
@@ -26,7 +27,7 @@ const PRAYER_WINDOWS = new Set<Window>(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha
 
 export function TasksScreen({ onOpenProfile, onOpenProject, onOpenTask }: { onOpenProfile: () => void; onOpenProject: (id: string) => void; onOpenTask: (id: string) => void }) {
   const { strings, isRTL, lang } = useI18n();
-  const { projects, backlogByArea, datedTasksByHorizon, progressOf, currentStepOf, scheduleToday } = useStore();
+  const { projects, backlogByArea, datedTasksByHorizon, progressOf, currentStepOf, projectMilestones, scheduleToday } = useStore();
   const [pickerFor, setPickerFor] = useState<string | null>(null);
   const [filter, setFilter] = useState<Area | 'all'>('all');
 
@@ -133,17 +134,40 @@ export function TasksScreen({ onOpenProfile, onOpenProject, onOpenTask }: { onOp
             {projects.map((p) => {
               const prog = progressOf(p.id);
               const next = currentStepOf(p.id);
-              const meta =
-                fmt(strings.stepsOfLabel, { done: digits(prog.done, lang), total: digits(prog.total, lang) }) +
-                (prog.milestoneTitle ? ` · ${fmt(strings.onMilestone, { name: prog.milestoneTitle })}` : '');
+              const phases = projectMilestones(p.id);
+              const activePhase = Math.max(0, phases.findIndex((m) => m.title === prog.milestoneTitle));
+              const pct = prog.total > 0 ? prog.done / prog.total : 0;
               return (
                 <Pressable key={p.id} style={styles.projectCard} onPress={() => onOpenProject(p.id)} accessibilityRole="button">
-                  <Text style={[styles.projectTitle, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}>{p.title}</Text>
-                  <Text style={[styles.projectMeta, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}>{meta}</Text>
+                  {/* Ring + title */}
+                  <View style={[styles.projHead, { flexDirection: row(isRTL) }]}>
+                    <ProgressRing pct={pct} />
+                    <View style={styles.projHeadText}>
+                      <Text style={[styles.projKicker, { textAlign: textStart(isRTL) }]}>{strings.projectChip.toUpperCase()}</Text>
+                      <Text style={[styles.projectTitle, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}>{p.title}</Text>
+                    </View>
+                  </View>
+
+                  {/* Phase path — a dot per phase, filled up to the one you're on */}
+                  {phases.length > 1 ? <PhasePath count={phases.length} active={activePhase} isRTL={isRTL} /> : null}
+
+                  <View style={[styles.phaseMetaRow, { flexDirection: row(isRTL) }]}>
+                    <Text style={[styles.phaseName, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]} numberOfLines={1}>
+                      {prog.milestoneTitle ?? ''}
+                    </Text>
+                    <Text style={styles.phaseCount}>
+                      {fmt(strings.stepsOfLabel, { done: digits(prog.done, lang), total: digits(prog.total, lang) })}
+                    </Text>
+                  </View>
+
+                  {/* Next step — wraps, never truncated */}
                   {next ? (
-                    <View style={[styles.nextRow, { flexDirection: row(isRTL) }]}>
-                      <Text style={styles.startHereTag}>{strings.startHere}</Text>
-                      <Text style={[styles.nextText, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]} numberOfLines={1}>{next.title}</Text>
+                    <View style={styles.nextBlock}>
+                      <View style={[styles.nextTop, { flexDirection: row(isRTL) }]}>
+                        <Text style={styles.startHereTag}>{strings.startHere.toUpperCase()}</Text>
+                        {next.day ? <Text style={styles.nextWhen}>{whenLabel(next)}</Text> : null}
+                      </View>
+                      <Text style={[styles.nextText, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}>{next.title}</Text>
                     </View>
                   ) : null}
                 </Pressable>
@@ -188,6 +212,54 @@ function FilterChip({ label, active, color, onPress }: { label: string; active: 
       {color ? <View style={[styles.chipDot, { backgroundColor: color }]} /> : null}
       <Text style={[styles.filterChipText, active && styles.filterChipTextOn]}>{label}</Text>
     </Pressable>
+  );
+}
+
+const RING = { size: 52, r: 22, stroke: 5 };
+const RING_LEN = 2 * Math.PI * RING.r;
+
+/** 52px progress ring around a folder glyph — fills with the project's completed steps. */
+function ProgressRing({ pct }: { pct: number }) {
+  const clamped = Math.max(0, Math.min(1, pct));
+  const c = RING.size / 2;
+  return (
+    <View style={styles.ringWrap}>
+      <Svg width={RING.size} height={RING.size}>
+        <G rotation={-90} origin={`${c}, ${c}`}>
+          <Circle cx={c} cy={c} r={RING.r} fill="none" stroke={colors.ringTrack} strokeWidth={RING.stroke} />
+          <Circle
+            cx={c}
+            cy={c}
+            r={RING.r}
+            fill="none"
+            stroke={colors.green}
+            strokeWidth={RING.stroke}
+            strokeLinecap="round"
+            strokeDasharray={RING_LEN}
+            strokeDashoffset={RING_LEN * (1 - clamped)}
+          />
+        </G>
+      </Svg>
+      <View style={styles.ringGlyph}><FolderIcon size={20} color={colors.green} /></View>
+    </View>
+  );
+}
+
+/** One dot per phase joined by a line; filled up to the phase you're currently on. */
+function PhasePath({ count, active, isRTL }: { count: number; active: number; isRTL: boolean }) {
+  return (
+    <View style={[styles.phasePath, { flexDirection: row(isRTL) }]}>
+      {Array.from({ length: count }).map((_, i) => (
+        <React.Fragment key={i}>
+          {i > 0 ? <View style={[styles.phaseLine, i <= active && styles.phaseLineDone]} /> : null}
+          {i === active ? (
+            <View style={styles.phaseDotActive}><View style={styles.phaseDotCore} /></View>
+          ) : (
+            <View style={[styles.phaseDot, i < active && styles.phaseDotDone]} />
+          )}
+        </React.Fragment>
+      ))}
+    </View>
   );
 }
 
@@ -263,10 +335,30 @@ const styles = StyleSheet.create({
   doToday: { borderWidth: 1, borderColor: colors.green, borderRadius: radius.inner, paddingHorizontal: 12, paddingVertical: 7 },
   doTodayText: { fontSize: fs(12), fontFamily: ff('700'), color: colors.green },
 
-  projectCard: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: radius.cardLg, paddingHorizontal: 15, paddingVertical: 14, gap: 6 },
-  projectTitle: { fontSize: fs(16), fontFamily: ff('700'), color: colors.ink, letterSpacing: -0.2 },
-  projectMeta: { fontSize: fs(12), fontFamily: ff('500'), color: colors.muted },
-  nextRow: { alignItems: 'center', gap: 8, marginTop: 2 },
-  startHereTag: { fontSize: fs(10), fontFamily: ff('700'), color: colors.white, backgroundColor: colors.green, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden' },
-  nextText: { flex: 1, fontSize: fs(13.5), fontFamily: ff('600'), color: colors.ink },
+  // Project card — "Phase journey" (Nidham Project Card.dc.html, option 1a)
+  projectCard: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: 20, paddingHorizontal: 19, paddingTop: 19, paddingBottom: 17, gap: 15 },
+  projHead: { alignItems: 'flex-start', gap: 13 },
+  ringWrap: { width: RING.size, height: RING.size, alignItems: 'center', justifyContent: 'center' },
+  ringGlyph: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  projHeadText: { flex: 1, gap: 4 },
+  projKicker: { fontSize: fs(10), fontFamily: ff('600'), color: colors.muted2, letterSpacing: 1.2 },
+  projectTitle: { fontSize: fs(19), fontFamily: ff('800'), color: colors.ink, letterSpacing: -0.3, lineHeight: 23 },
+
+  phasePath: { alignItems: 'center', paddingHorizontal: 3 },
+  phaseLine: { flex: 1, height: 3, borderRadius: 3, backgroundColor: colors.phaseDot, marginHorizontal: 2 },
+  phaseLineDone: { backgroundColor: colors.green },
+  phaseDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.phaseDot },
+  phaseDotDone: { backgroundColor: colors.green },
+  phaseDotActive: { width: 15, height: 15, borderRadius: 8, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
+  phaseDotCore: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.white },
+
+  phaseMetaRow: { alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: -7 },
+  phaseName: { flex: 1, fontSize: fs(11), fontFamily: ff('700'), color: colors.green },
+  phaseCount: { fontSize: fs(11), fontFamily: ff('600'), color: colors.muted2 },
+
+  nextBlock: { backgroundColor: colors.tint, borderRadius: 15, paddingHorizontal: 14, paddingVertical: 13, gap: 9 },
+  nextTop: { alignItems: 'center', gap: 7 },
+  startHereTag: { fontSize: fs(9), fontFamily: ff('700'), color: colors.white, backgroundColor: colors.green, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, letterSpacing: 0.4, overflow: 'hidden' },
+  nextWhen: { fontSize: fs(10.5), fontFamily: ff('600'), color: '#6E8579' },
+  nextText: { fontSize: fs(14), fontFamily: ff('600'), color: colors.ink, lineHeight: 20 },
 });

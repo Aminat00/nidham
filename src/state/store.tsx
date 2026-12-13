@@ -21,20 +21,28 @@ import { flattenProjectPlan } from './flattenProject';
 import { runAgent } from '../agent/runAgent';
 import type { ProjectPlan } from '../agent/projectContract';
 import { currentStep, projectProgress, milestonesOf, stepsOf, type ProjectProgress } from '../data/projects';
-import { NOW_ISO, TODAY, PRAYER_TIMES } from '../data/demo';
+import { PRAYER_TIMES } from '../data/demo';
+import { useClock } from './clock';
 import { addDays, dayDiff } from '../utils/dates';
 import { loadState, saveState, clearState, PersistedState } from './persistence';
 import { usePrayerTimes } from '../data/PrayerTimesContext';
 import { useAuth } from './auth';
 import { fetchAll, saveAll, deleteAll, deleteItems } from '../data/itemsRepo';
-import { addMinutes, windowBaseTime, suggestCurrentWindow, scheduledFields, captureTaskToItem, type Times } from './schedule';
+import { backupIfDue } from '../data/backupsRepo';
+import { startSession, stopSession, runningSession } from './focusLog';
+import type { FocusSession } from '../types/focus';
+import { addMinutes, windowBaseTime, suggestCurrentWindow, scheduledFields, captureTaskToItem, isLoadBearing, pushedToTomorrow, isOnDay, type Times } from './schedule';
 import type { CaptureTask } from '../agent/captureContract';
+import { dailyTarget, readOn } from '../data/wird';
+import { RISALE_BOOKS, SEED_CURSORS, advanceBy, clipTodayAt, fromOldRisaleOrder, positionOn, todayPortion, type CursorKey, type CursorPos, type AwradKey, type ReadingEntry } from '../data/ibadah';
+import { mergeDayState } from '../data/dayState';
+import { fetchDayState, saveDayState, deleteDayState } from '../data/dayStateRepo';
 
 /** Minimum "Nidham is scheduling…" duration — keeps the moment calm, never jumpy. */
 const MIN_THINKING_MS = 1500;
 
 /** Item ids the seed owns (language-independent) — the rest are user captures. */
-const SEED_IDS = new Set(buildSeed('en').items.map((i) => i.id));
+const SEED_IDS = new Set(buildSeed('en', '2000-01-01').items.map((i) => i.id));
 
 /**
  * The day-flow categories are owned by the local seed (code), never the cloud: prayers,
@@ -104,6 +112,40 @@ interface StoreValue {
   subtasksOf: (projectId: string) => Item[];
   /** Every scheduled (has a `day`), not-done item — the scheduler's busy map. */
   scheduledItems: () => Item[];
+
+  /* ---- Ibadah tracker ---- */
+  /** Current reading position per cursor. */
+  ibadahCursors: Record<CursorKey, CursorPos>;
+  /** Dated reading log, newest first. */
+  readingLog: ReadingEntry[];
+  /** Log where you stopped in a reading (advances the cursor, marks it done today). */
+  logReading: (key: CursorKey, toPage: number) => void;
+  /** Toggle a binary daily wird done/undone for today. */
+  toggleWird: (key: AwradKey) => void;
+  /** Is this binary wird done today? */
+  isWirdDone: (key: AwradKey) => boolean;
+  /** Was this binary wird done on a given date (for history)? */
+  wirdDoneOn: (key: AwradKey, date: string) => boolean;
+  /** Was this reading logged today? */
+  isCursorLoggedToday: (key: CursorKey) => boolean;
+  /** Consecutive-day streak for an ibadah key (`ib_<key>`). */
+  streakOf: (key: string) => number;
+  /** Set a reading's position by hand (book + page). Logs nothing. */
+  setCursor: (key: CursorKey, pos: CursorPos) => void;
+
+  /* ---- Reading timer (the focus log) ---- */
+  /** Every timed session, newest first. A running one has `stoppedAt: null`. */
+  focusSessions: FocusSession[];
+  /** Start timing a reading. No-op while another session is running. */
+  startReading: (key: CursorKey, estimateMin: number | null) => void;
+  /** Start timing anything: a task id, or `ib_<key>` for a reading or a wird tick. */
+  startFocus: (itemId: string, estimateMin: number | null) => void;
+  /** Stop the running session and log the pages read in it. */
+  stopReading: (pages: number) => void;
+  /** Stop the running session of a tick or a task; `done` ticks it / marks the task done. */
+  stopFocus: (done: boolean) => void;
+  /** Throw away the running session (started by mistake). */
+  discardReading: () => void;
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -117,6 +159,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const { live } = usePrayerTimes();
   const { user } = useAuth();
   const userId = user?.id ?? null;
+  const { today, nowISO } = useClock();
 
   const [itemsById, setItemsById] = useState<Record<string, Item>>({});
   const [feedIds, setFeedIds] = useState<string[]>([]);
@@ -126,6 +169,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [summary, setSummary] = useState<string | null>(null);
   const [lastPushedId, setLastPushedId] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  // Bumped to retry a failed cloud pull; a failed pull keeps cloud writes disabled.
+  const [pullAttempt, setPullAttempt] = useState(0);
+  // Dated completion log for the recurring day-flow: "<itemId>|<YYYY-MM-DD>".
+  const [completions, setCompletions] = useState<Set<string>>(new Set());
+  // Ibadah tracker: reading positions per cursor + the dated reading log.
+  const [ibadahCursors, setIbadahCursors] = useState<Record<CursorKey, CursorPos>>(SEED_CURSORS);
+  const [readingLog, setReadingLog] = useState<ReadingEntry[]>([]);
+  const [focusSessions, setFocusSessions] = useState<FocusSession[]>([]);
 
   const phaseRef = useRef<Phase>('idle');
   phaseRef.current = phase;
@@ -138,7 +189,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const hydratedRef = useRef(false);
   const langInitRef = useRef(false);
   const cloudPulledRef = useRef<string | null>(null);
+  // Set once the cloud's ticks and readings have been merged in. Until then nothing is
+  // written to that backup, so a fresh install can never overwrite it with an empty record.
+  const dayStateReadyRef = useRef<string | null>(null);
   const cloudSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pullRetryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const completionsRef = useRef<Set<string>>(new Set());
+  completionsRef.current = completions;
+  const ibadahCursorsRef = useRef(ibadahCursors);
+  ibadahCursorsRef.current = ibadahCursors;
+  const readingLogRef = useRef(readingLog);
+  readingLogRef.current = readingLog;
+  const focusSessionsRef = useRef(focusSessions);
+  focusSessionsRef.current = focusSessions;
   const timesRef = useRef<Times>(PRAYER_TIMES);
   timesRef.current = live?.times ?? PRAYER_TIMES;
 
@@ -147,24 +210,43 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const persisted = await loadState();
+      const persisted = await loadState(userId);
       if (!alive) return;
-      const { items, capturedIds } = buildSeed(lang);
+      const { items, capturedIds } = buildSeed(lang, today);
       const byId: Record<string, Item> = {};
       for (const it of items) byId[it.id] = it;
       if (persisted) {
+        // Safety net: a copy of the data as it was when the app opened, once a day.
+        void backupIfDue(persisted, userId, today, nowISO());
         for (const id of Object.keys(persisted.overrides)) {
           const base = byId[id];
           if (!base) continue;
           const ov = persisted.overrides[id];
-          // Day-flow items keep the seed's real-today day/window — only their done status persists.
-          byId[id] = DAYFLOW_CATS.has(base.category) ? { ...base, status: ov.status } : { ...base, ...ov };
+          // Day-flow completion is dated (below), so overrides never carry its status.
+          if (DAYFLOW_CATS.has(base.category)) continue;
+          byId[id] = { ...base, ...ov };
         }
         for (const c of persisted.captures) byId[c.id] = c;
+        const log = new Set(persisted.completions ?? []);
+        setCompletions(log);
+        for (const it of Object.values(byId)) {
+          if (DAYFLOW_CATS.has(it.category)) byId[it.id] = { ...it, status: log.has(`${it.id}|${today}`) ? 'done' : 'pending' };
+        }
         const deleted = new Set(persisted.deletedIds ?? []);
         for (const id of deleted) delete byId[id]; // keep deleted seed items gone
         setDeletedIds(deleted);
         setFeedIds(persisted.feedIds);
+        // The Risale book order changed 2026-12-09 (15 books to her 13-book plan). State saved before
+        // that has no focusSessions (the timer shipped in the same change), so it gets renumbered once.
+        const moved = persisted.focusSessions ? null : fromOldRisaleOrder(persisted.ibadahCursors?.risale ?? SEED_CURSORS.risale, persisted.readingLog ?? []);
+        if (persisted.ibadahCursors) {
+          const c = { ...SEED_CURSORS, ...persisted.ibadahCursors };
+          if (moved) c.risale = moved.pos;
+          if (!RISALE_BOOKS[c.risale.seg]) c.risale = SEED_CURSORS.risale;
+          setIbadahCursors(c);
+        }
+        if (persisted.readingLog) setReadingLog(moved ? moved.log : persisted.readingLog);
+        if (persisted.focusSessions) setFocusSessions(persisted.focusSessions);
       } else {
         setFeedIds(capturedIds);
       }
@@ -182,12 +264,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // them over local; if the cloud is empty, seed it from the current local state.
   useEffect(() => {
     if (!userId || !hydrated || cloudPulledRef.current === userId) return;
-    cloudPulledRef.current = userId;
     let alive = true;
     (async () => {
-      const remote = await fetchAll(userId);
+      const res = await fetchAll(userId);
       if (!alive) return;
-      if (remote && remote.items.length) {
+
+      if (!res.ok) {
+        // A FAILED pull must never be read as "the cloud is empty" — doing so would push
+        // this device's seed over the user's real rows. Leave the latch open (so the
+        // debounced writer below stays disabled) and retry a few times.
+        if (res.reason === 'error') {
+          // eslint-disable-next-line no-console
+          console.warn(`[store] cloud pull failed (attempt ${pullAttempt + 1}) — not writing this session:`, res.message);
+          if (pullAttempt < 2) {
+            const t = setTimeout(() => setPullAttempt((n) => n + 1), 4000 * (pullAttempt + 1));
+            pullRetryTimer.current = t;
+          }
+        }
+        return;
+      }
+
+      // Only latch AFTER a successful pull — this is what enables cloud writes.
+      cloudPulledRef.current = userId;
+      const remote = res.state;
+      if (remote.items.length) {
         setItemsById((prev) => {
           const next = { ...prev };
           // remote wins for captures — but the day-flow is local-only, and tombstoned ids stay gone.
@@ -196,41 +296,74 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         });
         if (remote.feedIds.length) setFeedIds(remote.feedIds);
       } else {
-        // First sign-in on this device → push the current items to the cloud.
+        // Genuinely empty cloud (a real 200 with no rows) → first sign-in seeding.
         saveAll(userId, Object.values(itemsRef.current).filter(isSynced), feedIdsRef.current);
       }
+
+      // Ticks and the Ibadah tracker: merge the cloud's record with this phone's, so a
+      // reinstall or a second device keeps the whole history.
+      const ds = await fetchDayState(userId);
+      if (!alive) return;
+      if (!ds.ok) {
+        // eslint-disable-next-line no-console
+        console.warn('[store] ticks and readings are NOT backed up this session:', ds.message);
+        return;
+      }
+      const local = { completions: [...completionsRef.current], ibadahCursors: ibadahCursorsRef.current, readingLog: readingLogRef.current };
+      if (ds.state) {
+        const merged = mergeDayState(local, ds.state);
+        const done = new Set(merged.completions);
+        setCompletions(done);
+        setIbadahCursors({ ...SEED_CURSORS, ...merged.ibadahCursors });
+        setReadingLog(merged.readingLog);
+        // Today's prayers and tesbihat ticked on another device show as done here too.
+        setItemsById((prev) => {
+          const next = { ...prev };
+          for (const it of Object.values(prev)) {
+            if (DAYFLOW_CATS.has(it.category)) next[it.id] = { ...it, status: done.has(`${it.id}|${today}`) ? 'done' : 'pending' };
+          }
+          return next;
+        });
+      } else {
+        saveDayState(userId, local); // first backup from this phone
+      }
+      dayStateReadyRef.current = userId;
     })();
     return () => {
       alive = false;
+      if (pullRetryTimer.current) clearTimeout(pullRetryTimer.current);
     };
-  }, [userId, hydrated]);
+  }, [userId, hydrated, pullAttempt]);
 
-  // Reseed on language change (skip the initial run — hydrate handles mount),
-  // preserving the user's status/day and their captured items.
+  // Reseed on language change OR when the day rolls over (skip the initial run — hydrate
+   // handles mount). Preserves the user's captures; the day-flow is re-dated to the new
+   // day and its done-state is re-read from the dated completion log, so a new morning
+   // always starts untouched and yesterday's ticks stay in history.
   useEffect(() => {
     if (!langInitRef.current) {
       langInitRef.current = true;
       return;
     }
     const snapshot = itemsRef.current;
-    const { items } = buildSeed(lang);
+    const { items } = buildSeed(lang, today);
     const next: Record<string, Item> = {};
     for (const item of items) {
       if (deletedIdsRef.current.has(item.id)) continue; // stay deleted across a reseed
       const prior = snapshot[item.id];
       // Day-flow keeps the fresh seed day/window; other seed items keep the user's day too.
-      next[item.id] = prior
-        ? DAYFLOW_CATS.has(item.category)
-          ? { ...item, status: prior.status }
-          : { ...item, status: prior.status, day: prior.day }
-        : item;
+      if (DAYFLOW_CATS.has(item.category)) {
+        // seed day/window wins; completion comes from the log for THIS day
+        next[item.id] = { ...item, status: completionsRef.current.has(`${item.id}|${today}`) ? 'done' : 'pending' };
+      } else {
+        next[item.id] = prior ? { ...item, status: prior.status, day: prior.day } : item;
+      }
     }
     for (const id of Object.keys(snapshot)) {
       if (!(id in next)) next[id] = snapshot[id]; // user captures
     }
     setItemsById(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lang]);
+  }, [lang, today]);
 
   // Persist (best-effort) whenever items/feed change, after hydration: always to the
   // local cache, and — when signed in — write through to Supabase (debounced).
@@ -239,18 +372,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const overrides: PersistedState['overrides'] = {};
     const captures: Item[] = [];
     for (const it of Object.values(itemsById)) {
+      if (DAYFLOW_CATS.has(it.category)) continue; // its completion lives in the dated log
       if (SEED_IDS.has(it.id)) overrides[it.id] = { status: it.status, day: it.day };
       else captures.push(it);
     }
-    saveState({ overrides, captures, feedIds, deletedIds: [...deletedIds] });
+    saveState({ overrides, captures, feedIds, deletedIds: [...deletedIds], completions: [...completions], ibadahCursors, readingLog, focusSessions }, userId);
 
     if (userId && cloudPulledRef.current === userId) {
       if (cloudSaveTimer.current) clearTimeout(cloudSaveTimer.current);
       cloudSaveTimer.current = setTimeout(() => {
         saveAll(userId, Object.values(itemsById).filter(isSynced), feedIds);
+        if (dayStateReadyRef.current === userId) saveDayState(userId, { completions: [...completions], ibadahCursors, readingLog });
       }, 600);
     }
-  }, [itemsById, feedIds, deletedIds, userId]);
+  }, [itemsById, feedIds, deletedIds, completions, ibadahCursors, readingLog, focusSessions, userId]);
 
   const upsertItems = useCallback((incoming: Item[]) => {
     setItemsById((prev) => {
@@ -282,7 +417,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const res = await runAgent({
         capture: trimmed,
         context: {
-          now: NOW_ISO,
+          now: nowISO(),
           lang,
           prayerTimes: live?.times ?? PRAYER_TIMES,
           existingItems,
@@ -306,13 +441,108 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const toggleDone = useCallback((id: string) => {
-    setItemsById((prev) => {
-      const item = prev[id];
-      if (!item) return prev;
-      const status: Item['status'] = item.status === 'done' ? 'pending' : 'done';
-      return { ...prev, [id]: { ...item, status } };
+    const item = itemsRef.current[id];
+    if (!item) return;
+    const nextStatus: Item['status'] = item.status === 'done' ? 'pending' : 'done';
+    // Recurring worship is completed PER DAY, not once and forever.
+    if (DAYFLOW_CATS.has(item.category)) {
+      const key = `${id}|${today}`;
+      setCompletions((prev) => {
+        const next = new Set(prev);
+        if (nextStatus === 'done') next.add(key);
+        else next.delete(key);
+        return next;
+      });
+    }
+    setItemsById((prev) => (prev[id] ? { ...prev, [id]: { ...prev[id], status: nextStatus } } : prev));
+  }, [today]);
+
+  /* ---- Ibadah tracker ---- */
+  // Log where you stopped: advance the cursor, append/replace today's reading entry, and
+  // mark the reading done today (its dated completion key, so streaks + history work).
+  // Log a session as a page COUNT (how many pages read today), ADDED to the current
+  // position — never an absolute page, so a small number can't rewind you. Today's entry
+  // for this reading accumulates (its `from` stays where the day began).
+  const logReading = useCallback((key: CursorKey, pagesRead: number) => {
+    const pos = positionOn(key, ibadahCursorsRef.current, readingLogRef.current, today);
+    if (!pos) return;
+    // Risale runs on into the next book; each book read today gets its own entry.
+    const { pos: next, spans } = advanceBy(key, pos, pagesRead);
+    if (!spans.length) return; // already at the end
+    setReadingLog((log) => {
+      let out = log;
+      for (const sp of spans) {
+        const same = (e: ReadingEntry) => e.date === today && e.key === key && e.book === sp.book;
+        const todays = out.find(same);
+        out = [{ date: today, key, book: sp.book, from: todays ? todays.from : sp.from, to: sp.to }, ...out.filter((e) => !same(e))];
+      }
+      return out;
     });
-  }, []);
+    ibadahCursorsRef.current = { ...ibadahCursorsRef.current, [key]: next };
+    setIbadahCursors((prev) => ({ ...prev, [key]: next }));
+    setCompletions((c) => { const n = new Set(c); n.add(`ib_${key}|${today}`); return n; });
+  }, [today]);
+
+  const setCursor = useCallback((key: CursorKey, pos: CursorPos) => {
+    ibadahCursorsRef.current = { ...ibadahCursorsRef.current, [key]: pos };
+    setIbadahCursors((prev) => ({ ...prev, [key]: pos }));
+    // Moving back undoes today's pages past the new spot (e.g. a test save).
+    const log = clipTodayAt(readingLogRef.current, pos, today, key);
+    setReadingLog(log);
+    if (!log.some((e) => e.date === today && e.key === key)) {
+      setCompletions((c) => { const n = new Set(c); n.delete(`ib_${key}|${today}`); return n; });
+    }
+  }, [today]);
+
+  const startFocus = useCallback((itemId: string, estimateMin: number | null) => {
+    setFocusSessions((list) =>
+      runningSession(list) ? list : [startSession(itemId, nowISO(), suggestCurrentWindow(timesRef.current, new Date()), today, estimateMin), ...list],
+    );
+  }, [today, nowISO]);
+  const startReading = useCallback((key: CursorKey, estimateMin: number | null) => startFocus(`ib_${key}`, estimateMin), [startFocus]);
+
+  const stopReading = useCallback((pages: number) => {
+    const running = runningSession(focusSessionsRef.current);
+    if (!running) return;
+    const key = running.itemId.replace(/^ib_/, '') as CursorKey;
+    const pos = positionOn(key, ibadahCursorsRef.current, readingLogRef.current, today);
+    // Pages actually moved (the corpus can end before the number typed).
+    const read = pos ? advanceBy(key, pos, pages).spans.reduce((n, sp) => n + sp.to - sp.from, 0) : 0;
+    const outcome = readOn(readingLogRef.current, key, today) + read >= dailyTarget(key) ? 'completed' : 'abandoned';
+    if (read > 0) logReading(key, read);
+    setFocusSessions((list) => list.map((s) => (s.id === running.id ? stopSession(s, nowISO(), read, outcome) : s)));
+  }, [today, nowISO, logReading]);
+
+  const discardReading = useCallback(() => setFocusSessions((list) => list.filter((s) => s.stoppedAt)), []);
+
+  const stopFocus = useCallback((done: boolean) => {
+    const running = runningSession(focusSessionsRef.current);
+    if (!running) return;
+    setFocusSessions((list) => list.map((s) => (s.id === running.id ? stopSession(s, nowISO(), null, done ? 'completed' : 'abandoned') : s)));
+    if (!done) return;
+    const id = running.itemId;
+    if (id.startsWith('ib_')) {
+      setCompletions((c) => { const n = new Set(c); n.add(`${id}|${today}`); return n; });
+    } else if (itemsRef.current[id] && itemsRef.current[id].status !== 'done') {
+      toggleDone(id);
+    }
+  }, [today, nowISO, toggleDone]);
+
+  const toggleWird = useCallback((key: AwradKey) => {
+    const k = `ib_${key}|${today}`;
+    setCompletions((c) => { const n = new Set(c); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  }, [today]);
+
+  const isWirdDone = useCallback((key: AwradKey) => completionsRef.current.has(`ib_${key}|${today}`), [today]);
+  const wirdDoneOn = useCallback((key: AwradKey, date: string) => completionsRef.current.has(`ib_${key}|${date}`), []);
+  const isCursorLoggedToday = useCallback((key: CursorKey) => completionsRef.current.has(`ib_${key}|${today}`), [today]);
+  // Consecutive days up to today with this practice's completion key present.
+  const streakOf = useCallback((key: string) => {
+    let n = 0;
+    let d = today;
+    while (completionsRef.current.has(`ib_${key}|${d}`)) { n++; d = addDays(d, -1); }
+    return n;
+  }, [today]);
 
   const pushToTomorrow = useCallback((id: string) => {
     setItemsById((prev) => {
@@ -320,7 +550,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!item || !item.day) return prev; // only scheduled items can be pushed
       return {
         ...prev,
-        [id]: { ...item, status: 'pushed', day: addDays(item.day, 1) },
+        [id]: pushedToTomorrow(item),
       };
     });
     setLastPushedId(id);
@@ -344,7 +574,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const itemsForDay = useCallback(
     (day: string) =>
       Object.values(itemsById)
-        .filter((i) => i.day === day && i.status !== 'pushed')
+        .filter((i) => isOnDay(i, day))
         .sort(bySortTime),
     [itemsById],
   );
@@ -389,7 +619,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       (i) => i.day && i.status !== 'done' && (i.category === 'task' || i.category === 'errand'),
     );
     const bucketOf = (day: string): TimeBucket => {
-      const d = dayDiff(TODAY, day);
+      const d = dayDiff(today, day);
       if (d < 0) return 'overdue';
       if (d === 0) return 'today';
       if (d === 1) return 'tomorrow';
@@ -422,8 +652,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return proj.steps.map((id) => itemsById[id]).filter((i): i is Item => Boolean(i));
   }, [itemsById]);
 
+  // The scheduler's busy map: only load-bearing work counts against a day's capacity.
+  // The prayer/tesbihat/wird day-flow frames the day, it doesn't fill it.
   const scheduledItems = useCallback((): Item[] =>
-    Object.values(itemsById).filter((i) => i.day && i.status !== 'done'),
+    Object.values(itemsById).filter((i) => i.day && i.status !== 'done' && isLoadBearing(i)),
   [itemsById]);
 
   const createProject = useCallback(
@@ -506,7 +738,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         [id]: {
           ...it,
-          day: TODAY,
+          day: today,
           window,
           sortTime: addMinutes(windowBaseTime(window, timesRef.current), 10),
           status: 'pending',
@@ -526,18 +758,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // Clean slate: rebuild the fresh seed in memory, clear local cache, and wipe the
   // user's cloud rows. Keeps language + session. The save effect re-persists the seed.
   const resetData = useCallback(() => {
-    const { items, capturedIds } = buildSeed(lang);
+    const { items, capturedIds } = buildSeed(lang, today);
     const byId: Record<string, Item> = {};
     for (const it of items) byId[it.id] = it;
     setItemsById(byId);
     setFeedIds(capturedIds);
     setDeletedIds(new Set());
+    setCompletions(new Set());
     setSummary(null);
     setPhase('idle');
     setLastPushedId(null);
-    clearState();
-    if (userId) deleteAll(userId);
-  }, [lang, userId]);
+    clearState(userId);
+    if (userId) {
+      deleteAll(userId);
+      deleteDayState(userId);
+    }
+  }, [lang, today, userId]);
 
   const feed = useMemo(
     () => feedIds.map((id) => itemsById[id]).filter((i): i is Item => Boolean(i)),
@@ -546,7 +782,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<StoreValue>(
     () => ({
-      today: TODAY,
+      today,
       phase,
       summary,
       feed,
@@ -577,6 +813,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       scheduleToday,
       unschedule,
       resetData,
+      ibadahCursors,
+      readingLog,
+      logReading,
+      toggleWird,
+      isWirdDone,
+      wirdDoneOn,
+      isCursorLoggedToday,
+      streakOf,
+      setCursor,
+      focusSessions,
+      startReading,
+      startFocus,
+      stopReading,
+      stopFocus,
+      discardReading,
     }),
     [
       phase,
@@ -609,6 +860,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       scheduleToday,
       unschedule,
       resetData,
+      ibadahCursors,
+      readingLog,
+      completions,
+      logReading,
+      toggleWird,
+      isWirdDone,
+      wirdDoneOn,
+      isCursorLoggedToday,
+      streakOf,
+      setCursor,
+      focusSessions,
+      startReading,
+      startFocus,
+      stopReading,
+      stopFocus,
+      discardReading,
     ],
   );
 

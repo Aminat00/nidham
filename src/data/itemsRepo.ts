@@ -7,94 +7,35 @@
 
 import type { Item } from '../types/item';
 import { supabase } from './supabase';
-
-interface Row {
-  user_id: string;
-  id: string;
-  title: string;
-  category: Item['category'];
-  day: string | null;
-  prayer_window: Item['window'];
-  sort_time: string;
-  urgency: Item['urgency'];
-  energy: Item['energy'];
-  area: Item['area'] | null;
-  sort_order: number | null;
-  due_date: string | null;
-  parent_id: string | null;
-  steps: string[] | null;
-  start_here: boolean | null;
-  status: Item['status'];
-  protected: boolean | null;
-  note: string | null;
-  in_feed: boolean;
-  feed_order: number | null;
-}
-
-function rowToItem(r: Row): Item {
-  return {
-    id: r.id,
-    title: r.title,
-    category: r.category,
-    day: r.day ?? undefined,
-    window: r.prayer_window,
-    sortTime: r.sort_time,
-    urgency: r.urgency,
-    energy: r.energy,
-    area: r.area ?? undefined,
-    order: r.sort_order ?? undefined,
-    dueDate: r.due_date,
-    parentId: r.parent_id,
-    steps: r.steps ?? undefined,
-    startHere: r.start_here ?? undefined,
-    status: r.status,
-    protected: r.protected ?? undefined,
-    note: r.note ?? undefined,
-  };
-}
-
-function itemToRow(item: Item, userId: string, feedIndex: number): Row {
-  return {
-    user_id: userId,
-    id: item.id,
-    title: item.title,
-    category: item.category,
-    day: item.day ?? null,
-    prayer_window: item.window,
-    sort_time: item.sortTime,
-    urgency: item.urgency,
-    energy: item.energy,
-    area: item.area ?? null,
-    sort_order: item.order ?? null,
-    due_date: item.dueDate ?? null,
-    parent_id: item.parentId ?? null,
-    steps: item.steps ?? null,
-    start_here: item.startHere ?? null,
-    status: item.status,
-    protected: item.protected ?? null,
-    note: item.note ?? null,
-    in_feed: feedIndex >= 0,
-    feed_order: feedIndex >= 0 ? feedIndex : null,
-  };
-}
+import { rowToItem, itemToRow, type Row } from './itemsMap';
 
 export interface RepoState {
   items: Item[];
   feedIds: string[];
 }
 
-/** Fetch all of the user's items + feed order. Null on error/unconfigured. */
-export async function fetchAll(userId: string): Promise<RepoState | null> {
-  if (!supabase) return null;
+
+/**
+ * Result of a pull. Deliberately discriminated: "the cloud is empty" and "the request
+ * failed" must never be confused — treating a failure as empty pushes local state over
+ * the user's real rows and destroys data.
+ */
+export type FetchResult =
+  | { ok: true; state: RepoState }
+  | { ok: false; reason: 'unconfigured' | 'error'; message?: string };
+
+/** Fetch all of the user's items + feed order. */
+export async function fetchAll(userId: string): Promise<FetchResult> {
+  if (!supabase) return { ok: false, reason: 'unconfigured' };
   const { data, error } = await supabase.from('items').select('*').eq('user_id', userId);
-  if (error || !data) return null;
+  if (error || !data) return { ok: false, reason: 'error', message: error?.message };
   const rows = data as Row[];
   const items = rows.map(rowToItem);
   const feedIds = rows
     .filter((r) => r.in_feed)
     .sort((a, b) => (a.feed_order ?? 0) - (b.feed_order ?? 0))
-    .map((r) => r.id);
-  return { items, feedIds };
+    .map((r) => r.id as string);
+  return { ok: true, state: { items, feedIds } };
 }
 
 /** Delete every one of the user's rows (a clean-slate reset). Best-effort. */

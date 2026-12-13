@@ -40,11 +40,24 @@ RULES
   day). Every subtask has an "estimate" (e.g. "~2h", "~half a day") and an "energy"
   ("deep"|"light"|"admin"). Exactly ONE subtask across the whole plan has "startHere": true
   — the smallest first action. No subtask should feel scary.
+- STEP TITLES ARE SHORT. A subtask "title" is a scannable action, MAX 6 WORDS / 60 chars,
+  imperative, no colon-then-explanation, no parentheses, no examples. ALL the detail —
+  the how, the examples, the tools, the "e.g." — goes in "note". A user with ADHD must be
+  able to read the title in one glance.
+  BAD  title: "Map your unfair advantage: write down how your QA automation + mobile dev
+       skills plug into AI agent niches (e.g. automated testing agents, QA bots)"
+  GOOD title: "Map your unfair advantage"
+       note:  "Write down how your QA automation + mobile dev skills plug into AI-agent
+               niches — e.g. automated testing agents, QA bots, app monitoring."
+- NEVER put dates, day numbers, or durations in ANY title — not in the project title, not
+  in a phase title, not in a subtask title. No "(Days 1–4)", no "Week 2", no "(30 min)".
+  Nidham's scheduler assigns the real days; a date in a title contradicts it. Durations
+  belong in "estimate", timing belongs to the scheduler.
 
 OUTPUT: return ONLY minified JSON, no prose, no code fences. One of:
   { "type": "ask", "question": "<one message batching the essential questions, in the user's language>" }
   { "type": "plan", "summary": "<one calm line>", "project": {
       "title": "<short project title>",
       "milestones": [ { "title": "<phase>", "steps": [
-        { "title": "<day-sized subtask>", "startHere": true|false, "estimate": "<e.g. ~2h>", "energy": "deep|light|admin", "note": "<optional>" }
+        { "title": "<short action, max 6 words>", "startHere": true|false, "estimate": "<e.g. ~2h>", "energy": "deep|light|admin", "note": "<the detail: how to do it, examples, tools>" }
       ] } ] } }`;

@@ -25,7 +25,8 @@ import { runScheduleAgent } from '../agent/runScheduleAgent';
 import type { ConversationTurn } from '../agent/projectContract';
 import type { CaptureTask } from '../agent/captureContract';
 import type { Window } from '../types/item';
-import { NOW_ISO, TODAY, PRAYER_TIMES } from '../data/demo';
+import { PRAYER_TIMES } from '../data/demo';
+import { useClock } from '../state/clock';
 import { scheduleChipLabel } from '../utils/schedule';
 
 type Entry =
@@ -39,7 +40,8 @@ const MAX_ANSWERS = 3;
 
 export function CaptureScreen({ onOpenProfile, onOpenProject, onOpenTask }: { onOpenProfile: () => void; onOpenProject: (id: string) => void; onOpenTask: (id: string) => void }) {
   const { strings, isRTL, lang } = useI18n();
-  const { addCaptureTask, createProject, scheduledItems, scheduleItem, getItem } = useStore();
+  const { addCaptureTask, createProject, scheduledItems, scheduleItem, getItem, today } = useStore();
+  const { nowISO } = useClock();
   const { live } = usePrayerTimes();
   const times = live?.times ?? PRAYER_TIMES;
 
@@ -50,7 +52,7 @@ export function CaptureScreen({ onOpenProfile, onOpenProject, onOpenTask }: { on
 
   /** Busy map for the schedule agent — every currently-scheduled item, day included. */
   const buildContext = () => ({
-    now: NOW_ISO,
+    now: nowISO(),
     lang,
     prayerTimes: times,
     existingItems: scheduledItems().map((i) => ({ id: i.id, title: i.title, window: i.window, day: i.day })),
@@ -147,9 +149,9 @@ export function CaptureScreen({ onOpenProfile, onOpenProject, onOpenTask }: { on
         const item = getItem(id);
         const whenText =
           placedDay && item?.day
-            ? placedDay === TODAY
+            ? placedDay === today
               ? strings.sentToToday
-              : scheduleChipLabel(item, lang, TODAY)
+              : scheduleChipLabel(item, lang, today)
             : strings.savedToTasks;
         setThread((t) => [
           ...t,

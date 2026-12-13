@@ -14,6 +14,7 @@ import { StoreProvider } from './src/state/store';
 import { CaptureScreen } from './src/screens/CaptureScreen';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { TasksScreen } from './src/screens/TasksScreen';
+import { IbadahScreen } from './src/screens/IbadahScreen';
 import { ProjectDetailScreen } from './src/screens/ProjectDetailScreen';
 import { TaskDetailScreen } from './src/screens/TaskDetailScreen';
 import { TabBar, ScreenName } from './src/components/TabBar';
@@ -21,9 +22,11 @@ import { colors, FONT_MAP } from './src/theme/tokens';
 import { loadLang, saveLang } from './src/state/persistence';
 import { PrayerTimesProvider } from './src/data/PrayerTimesContext';
 import { AuthProvider, useAuth } from './src/state/auth';
+import { ClockProvider, useToday } from './src/state/clock';
 import { SettingsProvider } from './src/state/settings';
 import { ProfileScreen } from './src/screens/ProfileScreen';
-import { TODAY } from './src/data/demo';
+import { FocusOverlay } from './src/components/FocusView';
+import { usePrayerReminders } from './src/notify/prayerReminders';
 import type { Lang } from './src/i18n/strings';
 
 function AppInner() {
@@ -32,6 +35,7 @@ function AppInner() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [projectOpen, setProjectOpen] = useState<string | null>(null);
   const [taskOpen, setTaskOpen] = useState<string | null>(null);
+  usePrayerReminders(); // the 15-minute stop before each salah, as phone notifications
 
   const openProfile = () => setProfileOpen(true);
   const openProject = (id: string) => setProjectOpen(id);
@@ -42,6 +46,8 @@ function AppInner() {
       <View style={[styles.body, { paddingTop: insets.top }]}>
         {screen === 'today' ? (
           <TodayScreen onOpenProfile={openProfile} onOpenTask={openTask} />
+        ) : screen === 'ibadah' ? (
+          <IbadahScreen />
         ) : screen === 'tasks' ? (
           <TasksScreen onOpenProfile={openProfile} onOpenProject={openProject} onOpenTask={openTask} />
         ) : (
@@ -64,6 +70,7 @@ function AppInner() {
           <TaskDetailScreen taskId={taskOpen} onClose={() => setTaskOpen(null)} />
         </View>
       )}
+      <FocusOverlay />
       <StatusBar style="dark" />
     </View>
   );
@@ -81,10 +88,17 @@ function Shell() {
   return <AppInner />;
 }
 
+/**
+ * The store is keyed by user id so signing out tears its state down completely. Without
+ * this, the previous account's items stay in memory and the next sign-in uploads them
+ * into that account.
+ */
 function Gate() {
+  const { user } = useAuth();
+  const today = useToday(); // prayer times follow the real day, and refetch when it rolls over
   return (
-    <PrayerTimesProvider date={TODAY}>
-      <StoreProvider>
+    <PrayerTimesProvider date={today}>
+      <StoreProvider key={user?.id ?? 'local'}>
         <Shell />
       </StoreProvider>
     </PrayerTimesProvider>
@@ -108,7 +122,9 @@ export default function App() {
       <I18nProvider initial={initialLang} onLangChange={saveLang}>
         <AuthProvider>
           <SettingsProvider>
-            <Gate />
+            <ClockProvider>
+              <Gate />
+            </ClockProvider>
           </SettingsProvider>
         </AuthProvider>
       </I18nProvider>

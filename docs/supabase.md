@@ -37,6 +37,14 @@ a sign-in screen; without them, it runs as a local demo (no auth).
   (`src/data/itemsRepo.ts` maps between them). The app's semantic ids are unique per
   user, so the primary key is `(user_id, id)` and writes upsert on that pair.
 
+- **Ticks and the Ibadah tracker** (prayer and tesbihat ticks, Ibadah ticks, bookmarks,
+  the reading log) are backed up as one row per user in `user_state`. On sign-in the
+  cloud's record is merged with the phone's (`src/data/dayState.ts`): ticks are united,
+  reading entries are kept from both sides, and a bookmark comes from whichever side
+  logged that reading last. Nothing is written to this backup until that merge has run.
+  An existing project needs [`supabase/migration-2026-11-15-user-state.sql`](../supabase/migration-2026-11-15-user-state.sql)
+  run once; until then the app works and warns that this history is not backed up.
+
 ## 4. For the agent (next phase)
 
 The n8n agent will write to these same tables using the **service-role key** (server

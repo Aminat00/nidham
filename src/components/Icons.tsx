@@ -4,6 +4,7 @@
  */
 
 import React from 'react';
+import type { StyleProp, ViewStyle } from 'react-native';
 import Svg, { Path, Circle, Rect, Line } from 'react-native-svg';
 import { colors } from '../theme/tokens';
 
@@ -11,6 +12,7 @@ interface IconProps {
   size?: number;
   color?: string;
   strokeWidth?: number;
+  style?: StyleProp<ViewStyle>;
 }
 
 /** Today nav — sun (centered, 8 even rays). */
@@ -79,6 +81,13 @@ export const ChevronDownIcon = ({ size = 16, color = colors.muted, strokeWidth =
   </Svg>
 );
 
+/** Chevron left — the standard back glyph. Flip horizontally for RTL. */
+export const ChevronLeftIcon = ({ size = 20, color = colors.ink, strokeWidth = 2, style }: IconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 22 22" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" style={style}>
+    <Path d="M13.5 5 7.5 11l6 6" />
+  </Svg>
+);
+
 /** Person (logged-out avatar). */
 export const PersonIcon = ({ size = 20, color = colors.white, strokeWidth = 1.7 }: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 22 22" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
@@ -101,5 +110,27 @@ export const ListIcon = ({ size = 22, color = colors.muted2, strokeWidth = 1.7 }
 export const CheckIcon = ({ size = 11, color = colors.white, strokeWidth = 2.3 }: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 12 12" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
     <Path d="M2.5 6.2 5 8.6 9.5 3.8" />
+  </Svg>
+);
+
+/** Start a timer — a rounded play triangle (12 units). */
+export const PlayIcon = ({ size = 12, color = colors.green, strokeWidth = 1.8 }: IconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 12 12" fill={color} stroke={color} strokeWidth={strokeWidth} strokeLinejoin="round">
+    <Path d="M3.5 2.2v7.6L9.6 6z" />
+  </Svg>
+);
+
+/** Ibadah nav — an open book (path from Nidham.dc.html bottom bar). */
+export const BookIcon = ({ size = 22, color = colors.muted2, strokeWidth = 1.7 }: IconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 22 22" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M3 5.2h5.2A2.8 2.8 0 0 1 11 8v10a2.4 2.4 0 0 0-2.4-1.7H3z" />
+    <Path d="M19 5.2h-5.2A2.8 2.8 0 0 0 11 8v10a2.4 2.4 0 0 1 2.4-1.7H19z" />
+  </Svg>
+);
+
+/** Folder — the project card's ring glyph (path from Nidham Project Card.dc.html). */
+export const FolderIcon = ({ size = 20, color = colors.green, strokeWidth = 1.7 }: IconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 21 21" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M3 5.5A1.5 1.5 0 0 1 4.5 4h3.5l1.6 2.2h6.9A1.5 1.5 0 0 1 18 7.7v7.8A1.5 1.5 0 0 1 16.5 17h-12A1.5 1.5 0 0 1 3 15.5Z" />
   </Svg>
 );
