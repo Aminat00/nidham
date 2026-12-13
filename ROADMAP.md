@@ -3,7 +3,7 @@
 The one place that says what we're building now, what's next, and what is parked.
 Every plan and spec under `docs/` is reference material. If one of them disagrees with this file, this file wins.
 
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-13
 
 ## Three rules
 
@@ -84,6 +84,17 @@ prayer times follow Diyanet (they differ on 60 days of 2026; item 7 fixes it).
 **Waiting (2026-12-12):** 6a is built on branch `claude/say-it-logs-it-af14d7` and waits for item 9,
 because it needs the AI.
 
+**10. Rhythms v1 (asked 2026-12-12, moved to Now 2026-12-13).** Root cause: chores, personal
+care, suhba and Friday nights repeat, but Nidham only holds one-off tasks she remembers to type,
+so the prep happens late or at random. v1: recurring items, either on set weekdays (prep before an
+anchor: clothes and shoes the day before suhba, a nap on Thursday before Friday night) or every N
+days since last done (nails, laundry, shoes), each in a prayer window. They show on Today on the
+day they are due and stay until done. Her list is seed data she can edit, not code. Holy nights
+(Miraj 4 Jan evening, Berat, Qadr) come after 6 and 7.
+Done when: her seed list shows on the right days in a test week; a cycle item reappears N days
+after it was done; a missed item stays on Today until done; she can add, edit and remove one on
+the web app.
+
 **9. AI without n8n (decided 2026-12-09).** Her n8n cloud trial ended, so voice and capture AI
 are both dead (404). One Supabase Edge Function replaces n8n: the app sends the prompt, the
 function adds the key and calls an OpenAI-style model API. Provider and model are settings, not
@@ -133,14 +144,6 @@ minute, for 365 days; a placed chore shows in its window and its minutes leave t
 
 ## Not now (parked on purpose)
 
-- Rhythms (asked 2026-12-12; candidate for Now, her call). Root cause: chores, personal care,
-  Friday nights, suhba and holy nights all repeat, but Nidham only holds one-off tasks she
-  remembers to type, so prep happens late or at random. Three parts: anchors (Friday night =
-  Thursday Maghrib, suhba Sun and Thu, holy nights from the Hijri calendar); a prep list per
-  anchor with a lead time (for example nap after Dhuhr on the day, lighter work 2 days before a
-  holy night, clothes and shoes the day before suhba); care cycles that come back after N days
-  (nails, laundry, shoes, bedding) on one fixed care day. Nidham shows prep on the day it must
-  happen, not on the event day. Her anchors and cycles are seed data. Holy nights need 6 and 7.
 - Time log (asked 2026-12-12): every timer session goes to the cloud, not only the device, plus
   one-tap or Shortcut "doing: X"; later a weekly view of where the hours went by area.
 - Desktop week board (prayer windows as rows, days as columns, Maghrib to Maghrib). Parked
