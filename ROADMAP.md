@@ -149,7 +149,11 @@ minute, for 365 days; a placed chore shows in its window and its minutes leave t
   10-page portion is split in two, and she reads the second 5 pages (day n: Turkish mushaf pages
   261+10(n-1)+5 to +9; Madina mushaf one page later). Today card with tick and timer, an
   "excused" day (period) that someone covers or she makes up, mushaf switch (Turkish/Madina),
-  all as seed data. Later: a shared group page where each reader ticks their slot.
+  all as seed data. Decided 2026-12-14: the group tracker is its own project (separate website,
+  new Supabase project, email sign-in, her group's Rajab-Sha'ban hatm first). Nidham's part, later:
+  a Today card that reads her pages from it. Rules: Turkish mushaf ends at p. 604, the reader of
+  the last portion also reads the leftover pages; if Sha'ban ends on day 29, the leftover portion
+  is read on the last day; an excused day is made up later by her, not her partner.
 - Time log (asked 2026-12-12): every timer session goes to the cloud, not only the device, plus
   one-tap or Shortcut "doing: X"; later a weekly view of where the hours went by area.
 - Desktop week board (prayer windows as rows, days as columns, Maghrib to Maghrib). Parked
