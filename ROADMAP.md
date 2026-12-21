@@ -96,6 +96,9 @@ week (her answer 2026-12-21), so the week board leaves Not now. Build in this or
    build: a weekly view of hours per block and area. Analytics later, on the same saved sessions.
 4. **14. Easier Cevşen and Qur'an tracking** (asked 2026-12-21: "not quite interactive, it just
    adds pages"). Tap-first instead of typing numbers. Mockup on a Claude Design canvas first.
+   Includes drag and drop for the Risale book order and marking books read (asked 2026-12-21;
+   today it is ↑ ↓ and a tap). Needs a drag library (react-native-gesture-handler + reanimated),
+   so a new APK.
 5. **6. The Islamic day**, then **8. Planning between prayers** grown into the daily planner:
    the five prayers as milestones, an hour-by-hour view, simple and tap-first (ADHD).
 6. **15. Week and month views**, Maghrib to Maghrib, prayers as rows (earlier layouts:
