@@ -13,6 +13,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Item } from '../types/item';
 import { ProfileButton } from '../components/ProfileButton';
 import { RisaleToday } from '../components/RisaleToday';
+import { TimeLogCard } from '../components/TimeLogCard';
 import { Badge, CheckBox, Dot, EnergyDot, TimelineNode } from '../components/primitives';
 import { PlayIcon, RepeatIcon } from '../components/Icons';
 import { blockMinutes, weekOf, type DueRhythm } from '../data/rhythms';
@@ -457,6 +458,7 @@ export function TodayScreen({ onOpenProfile, onOpenTask }: { onOpenProfile: () =
           })}
         </View>
         </View>
+        <TimeLogCard />
       </ScrollView>
 
       {store.canUndoPush && (

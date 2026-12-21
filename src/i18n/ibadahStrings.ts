@@ -47,6 +47,8 @@ const T: Record<string, Triple> = {
   startTimer: ['Start timer', 'Zamanlayıcıyı başlat', 'ابدأ المؤقت'],
   doneBtn: ['Done', 'Bitti', 'تم'],
   notFinished: ['Not finished', 'Bitmedi', 'لم يكتمل'],
+  whatWorkedOn: ['What did you work on? (optional)', 'Ne üzerinde çalıştın? (isteğe bağlı)', 'على ماذا عملت؟ (اختياري)'],
+  loggedToday: ['Logged today', 'Bugün kaydedilen', 'المسجّل اليوم'],
   partsRead: ['Parts read', 'Okunan bölüm', 'الأجزاء المقروءة'],
   estimateMin: ['estimate {n} min', 'tahmini {n} dk', 'تقدير {n} د'],
   minToday: ['{n} min today', 'bugün {n} dk', '{n} د اليوم'],

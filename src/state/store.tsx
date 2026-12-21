@@ -30,7 +30,7 @@ import { usePrayerTimes } from '../data/PrayerTimesContext';
 import { useAuth } from './auth';
 import { fetchAll, saveAll, deleteAll, deleteItems } from '../data/itemsRepo';
 import { backupIfDue } from '../data/backupsRepo';
-import { startSession, stopSession, runningSession } from './focusLog';
+import { cleanNote, startSession, stopSession, runningSession } from './focusLog';
 import type { FocusSession } from '../types/focus';
 import { addMinutes, windowBaseTime, suggestCurrentWindow, scheduledFields, captureTaskToItem, isLoadBearing, pushedToTomorrow, isOnDay, type Times } from './schedule';
 import type { CaptureTask } from '../agent/captureContract';
@@ -151,7 +151,7 @@ interface StoreValue {
   /** Stop the running session and log the pages read in it. */
   stopReading: (pages: number) => void;
   /** Stop the running session of a tick or a task; `done` ticks it / marks the task done. */
-  stopFocus: (done: boolean) => void;
+  stopFocus: (done: boolean, note?: string) => void;
   /** Throw away the running session (started by mistake). */
   discardReading: () => void;
 
@@ -551,10 +551,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const discardReading = useCallback(() => setFocusSessions((list) => list.filter((s) => s.stoppedAt)), []);
 
-  const stopFocus = useCallback((done: boolean) => {
+  const stopFocus = useCallback((done: boolean, note?: string) => {
     const running = runningSession(focusSessionsRef.current);
     if (!running) return;
-    setFocusSessions((list) => list.map((s) => (s.id === running.id ? stopSession(s, nowISO(), null, done ? 'completed' : 'abandoned') : s)));
+    const n = cleanNote(note);
+    setFocusSessions((list) => list.map((s) => (s.id === running.id ? { ...stopSession(s, nowISO(), null, done ? 'completed' : 'abandoned'), ...(n ? { note: n } : {}) } : s)));
     if (!done) return;
     const id = running.itemId;
     if (id.startsWith('ib_')) {
