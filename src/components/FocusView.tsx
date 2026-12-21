@@ -21,6 +21,7 @@ import { digits } from '../i18n/strings';
 import { ib, ibt } from '../i18n/ibadahStrings';
 import { BINARY_DEFS, CURSOR_DEFS, positionOn, todayPortion, type CursorKey } from '../data/ibadah';
 import { dailyTarget, readOn } from '../data/wird';
+import { risaleOrderOf } from '../data/readingsSetup';
 import { runningSession } from '../state/focusLog';
 import type { FocusSession } from '../types/focus';
 import { RisaleToday } from './RisaleToday';
@@ -78,7 +79,7 @@ function GenericFocus({ session }: { session: FocusSession }) {
     const target = dailyTarget(cursorKey, readingsSetup);
     if (parts) detail = `${digits(read, lang)} / ${digits(target, lang)}`;
     else {
-      const p = todayPortion(readingLog, positionOn(cursorKey, ibadahCursors, readingLog, today), today, target, cursorKey);
+      const p = todayPortion(readingLog, positionOn(cursorKey, ibadahCursors, readingLog, today), today, target, cursorKey, risaleOrderOf(readingsSetup));
       detail = `${ibt(lang, 'todayPages', { a: digits(p.start.page, lang), b: digits(p.end.page, lang) })} · ${digits(read, lang)}/${digits(target, lang)}`;
     }
   } else if (tick) detail = whereText(tick, today, lang);

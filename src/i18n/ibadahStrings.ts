@@ -108,6 +108,10 @@ const T: Record<string, Triple> = {
   setupTitle: ['My readings', 'Okumalarım', 'أورادي'],
   setupHint: ['Tap to turn a reading on or off. Set your start with “Change position” on its card.', 'Açmak ya da kapatmak için dokun. Başlangıcı kartındaki “Konumu değiştir” ile ayarla.', 'اضغط لتشغيل الورد أو إيقافه. حدّد البداية من «غيّر الموضع» في بطاقته.'],
   setupPerDay: ['{n} pages a day', 'günde {n} sayfa', '{n} صفحة يوميًا'],
+  bookOrder: ['Book order · tap a book you already read', 'Kitap sırası · okuduğun kitaba dokun', 'ترتيب الكتب · اضغط على كتاب قرأته'],
+  markRead: ['Marks it read and skips it', 'Okundu işaretler ve atlar', 'يعلّمه مقروءًا ويتخطاه'],
+  moveUp: ['Move up', 'Yukarı taşı', 'انقل للأعلى'],
+  moveDown: ['Move down', 'Aşağı taşı', 'انقل للأسفل'],
   less: ['Fewer pages', 'Daha az sayfa', 'صفحات أقل'],
   more: ['More pages', 'Daha çok sayfa', 'صفحات أكثر'],
   // practice names

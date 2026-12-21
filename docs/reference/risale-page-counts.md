@@ -1,5 +1,12 @@
 # Risale-i Nur page counts
 
+**Superseded 2026-12-21.** The app now uses Aminat's own counts (15 books, 5,928 pages, her order:
+İşârât 231, Sözler 792, Barla 384, Mektûbât 524, Kastamonu 268, Lem‘alar 450, Mesnevî-i Nûriye 272,
+Emirdağ 1 288, İman ve Küfür 268, Emirdağ 2 247, Âsâ-yı Mûsâ 256, Tarihçe-i Hayât 741, Şuâlar 764,
+Sikke-i Tasdîk-i Gaybî 271, Muhâkemât 172). She said the reader's counts below are "quite not right"
+for her books. Each person can reorder the books and mark ones already read in Profile → My readings.
+The table below is kept as the record of the risaleoku.com reader's numbers.
+
 Source: risaleoku.com web reader, shelf "Large-format works (2018)" (Rnk Neşriyat - Türkçe), read
 2026-12-09. Each count is the book's **last numbered page**, the `/N` the reader shows in its
 footer next to the current page ("p. 4/254"). The reader numbers every book from p. 4 (the title

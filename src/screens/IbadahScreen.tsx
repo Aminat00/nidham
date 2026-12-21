@@ -24,6 +24,7 @@ import { RisaleToday } from '../components/RisaleToday';
 import {
   RISALE_BOOKS,
   RISALE_TOTAL,
+  risaleReadSoFar,
   positionOn,
   segTotal,
   todayPortion,
@@ -32,7 +33,7 @@ import {
   type CursorKey,
 } from '../data/ibadah';
 import { dailyTarget, readOn, readingDoneOn } from '../data/wird';
-import { activeReadings, defOf } from '../data/readingsSetup';
+import { activeReadings, defOf, fullRisaleOrder, risaleDonePages, risaleOrderOf } from '../data/readingsSetup';
 import type { Lang } from '../i18n/strings';
 import type { Window } from '../types/item';
 
@@ -69,6 +70,9 @@ export function IbadahScreen() {
   const { lang, isRTL } = useI18n();
   const { ibadahCursors, readingLog, today, logReading, setCursor, toggleWird, isWirdDone, streakOf, focusSessions, startFocus, readingsSetup } = useStore();
   // This person's readings: only the ones they keep on, with their pages a day.
+  const order = risaleOrderOf(readingsSetup); // still to read
+  const allBooks = fullRisaleOrder(readingsSetup);
+  const readBooks = new Set(readingsSetup.risaleDone ?? []);
   const { cursors: CURSOR_ORDER, quran: QURAN_DEFS, awrad: AWRAD_DEFS, total: DAILY_ITEMS } = activeReadings(readingsSetup);
   const { hijriOffset } = useSettings();
   // "Change position" for a page reading other than Risale (the Qur'an): which card is open, and its page.
@@ -180,7 +184,8 @@ export function IbadahScreen() {
             let spotSub = '';
             if (key === 'risale') {
               spot = bookName(pos.seg);
-              spotSub = ibt(lang, 'bookOf', { n: digits(pos.seg + 1, lang), t: digits(RISALE_BOOKS.length, lang) }) + (pos.seg === RISALE_BOOKS.length - 1 ? ` · ${ib(lang, 'lastBook')}` : '');
+              const at = order.indexOf(pos.seg);
+              spotSub = ibt(lang, 'bookOf', { n: digits(at + 1 + readBooks.size, lang), t: digits(allBooks.length, lang) }) + (at === order.length - 1 ? ` · ${ib(lang, 'lastBook')}` : '');
             } else if (key === 'khatm') {
               const j = pos.page === 0 ? 1 : Math.min(30, Math.floor(pos.page / (604 / 30)) + 1);
               const p = todayPortion(readingLog, pos, today, pace, 'khatm');
@@ -194,7 +199,9 @@ export function IbadahScreen() {
               spotSub = ibt(lang, 'ppTotal', { n: digits(def.total, lang) });
             }
 
-            const corpusRead = RISALE_BOOKS.slice(0, pos.seg).reduce((a, b) => a + b.pages, 0) + pos.page;
+            const corpusRead = risaleReadSoFar(pos, order) + risaleDonePages(readingsSetup);
+            const booksDone = Math.max(0, order.indexOf(pos.seg)) + readBooks.size;
+            const isRead = (i: number) => readBooks.has(i) || (order.includes(i) && order.indexOf(i) < order.indexOf(pos.seg));
             const corpusPct = Math.round((corpusRead / RISALE_TOTAL) * 1000) / 10;
 
             return (
@@ -225,8 +232,9 @@ export function IbadahScreen() {
                       <Text style={styles.corpusPct}>{digits(corpusPct, lang)}%</Text>
                     </View>
                     <View style={[styles.segBar, { flexDirection: row(isRTL) }]}>
-                      {RISALE_BOOKS.map((b, i) => {
-                        const fillPct = i < pos.seg ? 100 : i === pos.seg ? Math.round((pos.page / b.pages) * 100) : 0;
+                      {allBooks.map((i) => {
+                        const b = RISALE_BOOKS[i];
+                        const fillPct = isRead(i) ? 100 : i === pos.seg ? Math.round((pos.page / b.pages) * 100) : 0;
                         return (
                           <View key={i} style={[styles.seg, { flex: b.pages }]}>
                             <View style={{ height: '100%', borderRadius: 2, width: `${fillPct}%`, backgroundColor: i === pos.seg ? '#4C7D66' : colors.green }} />
@@ -238,17 +246,18 @@ export function IbadahScreen() {
                     <Pressable onPress={() => setShowBooks((s) => !s)} style={[styles.booksBox, { flexDirection: row(isRTL) }]} accessibilityRole="button">
                       <BookIcon size={14} color={colors.green} />
                       <Text style={styles.booksToggle}>{showBooks ? ib(lang, 'hideBooks') : ibt(lang, 'showBooks', { n: digits(RISALE_BOOKS.length, lang) })}</Text>
-                      <Text style={styles.booksProgress}>{digits(pos.seg, lang)}/{digits(RISALE_BOOKS.length, lang)} {ib(lang, 'booksDone')}</Text>
+                      <Text style={styles.booksProgress}>{digits(booksDone, lang)}/{digits(allBooks.length, lang)} {ib(lang, 'booksDone')}</Text>
                       <View style={showBooks ? styles.chevUp : undefined}><ChevronDownIcon size={11} color={colors.muted} /></View>
                     </Pressable>
                     {showBooks ? (
                       <View style={styles.bookList}>
-                        {RISALE_BOOKS.map((b, i) => {
-                          const done = i < pos.seg;
+                        {allBooks.map((i, n) => {
+                          const b = RISALE_BOOKS[i];
+                          const done = isRead(i);
                           const cur = i === pos.seg;
                           return (
                             <View key={i} style={[styles.bookRow, { flexDirection: row(isRTL) }]}>
-                              <Text style={styles.bookNum}>{digits(i + 1, lang)}</Text>
+                              <Text style={styles.bookNum}>{digits(n + 1, lang)}</Text>
                               <View style={[styles.bookMark, done && styles.bookMarkDone, cur && styles.bookMarkCur]}>{done ? <CheckIcon size={8} color={colors.white} /> : null}</View>
                               <Text style={[styles.bookName, cur && styles.bookNameCur, !done && !cur && styles.bookNameFuture, { textAlign: textStart(isRTL) }]} numberOfLines={1}>{bookName(i)}</Text>
                               <Text style={styles.bookPages}>{cur ? `${digits(pos.page, lang)} / ${digits(b.pages, lang)}` : digits(b.pages, lang)}</Text>

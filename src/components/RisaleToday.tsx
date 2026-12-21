@@ -23,6 +23,7 @@ import { Dropdown } from './Dropdown';
 import { ThoughtCapture, clockSince } from './focusParts';
 import { RISALE_BOOKS, advanceBy, todayPortion, type CursorPos } from '../data/ibadah';
 import { dailyTarget } from '../data/wird';
+import { risaleOrderOf } from '../data/readingsSetup';
 import { elapsedMin, minutesPerPage, runningSession } from '../state/focusLog';
 
 type Mode = 'idle' | 'stop' | 'move';
@@ -40,7 +41,8 @@ export function RisaleToday({ variant = 'card', style }: { variant?: 'card' | 'i
   const [, setTick] = useState(0);
 
   const pos = ibadahCursors.risale;
-  const portion = todayPortion(readingLog, pos, today, dailyTarget('risale', readingsSetup));
+  const order = risaleOrderOf(readingsSetup);
+  const portion = todayPortion(readingLog, pos, today, dailyTarget('risale', readingsSetup), 'risale', order);
   const left = Math.max(0, portion.target - portion.read);
   const mpp = minutesPerPage(focusSessions, 'ib_risale');
   const running = runningSession(focusSessions);
@@ -82,7 +84,7 @@ export function RisaleToday({ variant = 'card', style }: { variant?: 'card' | 'i
   };
 
   const pages = toInt(pagesText);
-  const after = advanceBy('risale', pos, pages).pos;
+  const after = advanceBy('risale', pos, pages, order).pos;
   const moveMax = RISALE_BOOKS[moveSeg]?.pages ?? 0;
 
   return (
@@ -117,7 +119,7 @@ export function RisaleToday({ variant = 'card', style }: { variant?: 'card' | 'i
         </View>
       ) : mode === 'move' ? (
         <View style={styles.panel}>
-          <Dropdown value={moveSeg} options={RISALE_BOOKS.map((b, i) => ({ id: i, name: lang === 'ar' ? b.ar : b.name }))} onSelect={setMoveSeg} />
+          <Dropdown value={moveSeg} options={order.map((i) => ({ id: i, name: lang === 'ar' ? RISALE_BOOKS[i].ar : RISALE_BOOKS[i].name }))} onSelect={setMoveSeg} />
           <View style={[styles.actions, { flexDirection: row(isRTL) }]}>
             <Text style={styles.label}>{ib(lang, 'pageWord')}</Text>
             <TextInput value={moveText} onChangeText={setMoveText} inputMode="numeric" keyboardType="number-pad" style={styles.input} selectTextOnFocus />

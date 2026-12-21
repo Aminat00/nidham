@@ -39,7 +39,7 @@ import { RISALE_BOOKS, SEED_CURSORS, advanceBy, clipTodayAt, fromOldRisaleOrder,
 import { mergeDayState } from '../data/dayState';
 import { fetchDayState, saveDayState, deleteDayState } from '../data/dayStateRepo';
 import { rhythmKey, rhythmsOn, seedRhythms, type DueRhythm, type Rhythm } from '../data/rhythms';
-import { DEFAULT_SETUP, type ReadingsSetup } from '../data/readingsSetup';
+import { DEFAULT_SETUP, risaleOrderOf, type ReadingsSetup } from '../data/readingsSetup';
 
 /** Minimum "Nidham is scheduling…" duration — keeps the moment calm, never jumpy. */
 const MIN_THINKING_MS = 1500;
@@ -503,7 +503,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const pos = positionOn(key, ibadahCursorsRef.current, readingLogRef.current, today);
     if (!pos) return;
     // Risale runs on into the next book; each book read today gets its own entry.
-    const { pos: next, spans } = advanceBy(key, pos, pagesRead);
+    const { pos: next, spans } = advanceBy(key, pos, pagesRead, risaleOrderOf(setupRef.current));
     if (!spans.length) return; // already at the end
     setReadingLog((log) => {
       let out = log;
@@ -543,7 +543,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const key = running.itemId.replace(/^ib_/, '') as CursorKey;
     const pos = positionOn(key, ibadahCursorsRef.current, readingLogRef.current, today);
     // Pages actually moved (the corpus can end before the number typed).
-    const read = pos ? advanceBy(key, pos, pages).spans.reduce((n, sp) => n + sp.to - sp.from, 0) : 0;
+    const read = pos ? advanceBy(key, pos, pages, risaleOrderOf(setupRef.current)).spans.reduce((n, sp) => n + sp.to - sp.from, 0) : 0;
     const outcome = readOn(readingLogRef.current, key, today) + read >= dailyTarget(key, setupRef.current) ? 'completed' : 'abandoned';
     if (read > 0) logReading(key, read);
     setFocusSessions((list) => list.map((s) => (s.id === running.id ? stopSession(s, nowISO(), read, outcome) : s)));

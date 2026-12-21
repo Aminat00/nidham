@@ -16,9 +16,9 @@ import { useStore } from '../state/store';
 import { ib, ibt } from '../i18n/ibadahStrings';
 import { digits, type Lang } from '../i18n/strings';
 import { addDays, weekdayIndex } from '../utils/dates';
-import { CURSOR_DEFS, RISALE_BOOKS, RISALE_TOTAL, type BinaryDef, type ReadingEntry } from '../data/ibadah';
+import { CURSOR_DEFS, RISALE_BOOKS, RISALE_TOTAL, risaleReadSoFar, type BinaryDef, type ReadingEntry } from '../data/ibadah';
 import { readingDoneOn } from '../data/wird';
-import { activeReadings } from '../data/readingsSetup';
+import { activeReadings, risaleDonePages, risaleOrderOf } from '../data/readingsSetup';
 
 const WINDOW = 35;
 const GROUP_COLOR = { risale: colors.green, quran: '#6E947F', other: '#C7D6CD' } as const;
@@ -81,7 +81,7 @@ export function ConsistencyCard() {
   const winPp = days.reduce((a, d) => a + d.pp, 0);
   const risalePp = days.reduce((a, d) => a + d.risale, 0);
   const risaleAvg = Math.round(risalePp / WINDOW);
-  const corpusRead = RISALE_BOOKS.slice(0, ibadahCursors.risale.seg).reduce((a, b) => a + b.pages, 0) + ibadahCursors.risale.page;
+  const corpusRead = risaleReadSoFar(ibadahCursors.risale, risaleOrderOf(readingsSetup)) + risaleDonePages(readingsSetup);
   const corpusLeftDays = Math.max(1, Math.ceil((RISALE_TOTAL - corpusRead) / Math.max(1, risaleAvg)));
   const maxPp = Math.max(1, ...days.map((d) => d.pp));
 
