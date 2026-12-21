@@ -51,7 +51,7 @@ const toInt = (t: string) => parseInt(t.replace(/[^0-9]/g, '') || '0', 10);
 function GenericFocus({ session }: { session: FocusSession }) {
   const { lang, isRTL } = useI18n();
   const { today } = useClock();
-  const { getItem, ibadahCursors, readingLog, stopReading, stopFocus, discardReading, readingsSetup } = useStore();
+  const { getItem, ibadahCursors, readingLog, stopReading, stopFocus, discardReading, readingsSetup, rhythms } = useStore();
   const [, setTick] = useState(0);
   const [stopping, setStopping] = useState(false);
   const [countText, setCountText] = useState('');
@@ -66,8 +66,10 @@ function GenericFocus({ session }: { session: FocusSession }) {
   const cursorKey = key && key in CURSOR_DEFS ? (key as CursorKey) : null;
   const tick = key ? BINARY_DEFS.find((d) => d.key === key) : undefined;
   const task = key ? undefined : getItem(session.itemId);
+  // A work block or chore from Rhythms, timed from its row on Today.
+  const rhythm = session.itemId.startsWith('rh_') ? rhythms.find((r) => `rh_${r.id}` === session.itemId) : undefined;
   const ar = cursorKey ? CURSOR_DEFS[cursorKey].ar : tick?.ar;
-  const title = key ? ib(lang, key) : task?.title ?? '';
+  const title = key ? ib(lang, key) : rhythm?.title ?? task?.title ?? '';
   const parts = cursorKey ? CURSOR_DEFS[cursorKey].unit === 'part' : false;
 
   let detail = '';

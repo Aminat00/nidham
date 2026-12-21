@@ -1,4 +1,4 @@
-import { dueOn, mergeRhythms, parseRhythms, rhythmKey, rhythmsOn, seedRhythms, type Rhythm } from './rhythms';
+import { blockMinutes, dueOn, mergeRhythms, parseRhythms, rhythmKey, rhythmsOn, seedRhythms, weekOf, type Rhythm } from './rhythms';
 import { mergeDayState, parseDayState } from './dayState';
 import { addDays, weekdayIndex } from '../utils/dates';
 
@@ -146,5 +146,27 @@ describe('rhythms across devices', () => {
     expect(merged.rhythms).toEqual(seed);
     expect(merged.completions).toEqual([rhythmKey('nails', SAT)]);
     expect(parseDayState({ completions: [] }).rhythms).toBeUndefined(); // an old app's row
+  });
+});
+
+describe('work blocks (90-day plan, 2026-12-21)', () => {
+  it('counts plan weeks from the start day', () => {
+    expect(weekOf('2026-12-16', '2026-12-15')).toBeNull();
+    expect(weekOf('2026-12-16', '2026-12-16')).toBe(1);
+    expect(weekOf('2026-12-16', '2026-12-22')).toBe(1);
+    expect(weekOf('2026-12-16', '2026-12-23')).toBe(2);
+    expect(weekOf('2026-12-16', '2027-03-15')).toBe(13);
+  });
+  it('knows a block length from its hours', () => {
+    expect(blockMinutes({ start: '07:00', end: '09:00' })).toBe(120);
+    expect(blockMinutes({ start: '09:00', end: '15:00' })).toBe(360);
+    expect(blockMinutes({})).toBeNull();
+  });
+  it('keeps valid hours and a plan start, drops bad ones', () => {
+    const base = { id: 'ua', title: 'Ummah Accelerator', area: 'project', window: 'morning', rule: { kind: 'weekdays', days: [6, 0, 1, 2, 3, 4] }, since: '2026-12-21', updatedAt: '' };
+    const [good, bad] = parseRhythms([{ ...base, start: '07:00', end: '09:00', weekFrom: '2026-12-16' }, { ...base, id: 'x', start: '7am', end: '09:00', weekFrom: 'soon' }])!;
+    expect(good).toMatchObject({ start: '07:00', end: '09:00', weekFrom: '2026-12-16' });
+    expect(bad.start).toBeUndefined();
+    expect(bad.weekFrom).toBeUndefined();
   });
 });

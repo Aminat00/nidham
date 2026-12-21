@@ -10,6 +10,7 @@
 import type { CursorKey, CursorPos, ReadingEntry } from './ibadah';
 import { mergeRhythms, parseRhythms, type Rhythm } from './rhythms';
 import { mergeSetup, parseSetup, type ReadingsSetup } from './readingsSetup';
+import type { FocusSession } from '../types/focus';
 
 export interface DayState {
   /** "<item id>|<YYYY-MM-DD>" for every tick ever made. */
@@ -20,6 +21,8 @@ export interface DayState {
   rhythms?: Rhythm[];
   /** Which readings show and their pages a day. Missing = the defaults. */
   readingsSetup?: ReadingsSetup;
+  /** Every timed session (the time log), so where the hours went survives a reinstall. Missing = older app. */
+  focusSessions?: FocusSession[];
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
@@ -40,8 +43,12 @@ export function parseDayState(raw: unknown): DayState {
     readingLog: Array.isArray(src.readingLog) ? src.readingLog.filter(isEntry) : [],
     rhythms: parseRhythms(src.rhythms),
     readingsSetup: parseSetup(src.readingsSetup),
+    focusSessions: Array.isArray(src.focusSessions) ? src.focusSessions.filter(isSession) : undefined,
   };
 }
+
+const isSession = (v: unknown): v is FocusSession =>
+  isObj(v) && typeof v.id === 'string' && typeof v.itemId === 'string' && typeof v.startedAt === 'string';
 
 const entryId = (e: ReadingEntry) => `${e.date}|${e.key}|${e.book ?? ''}`;
 
@@ -56,6 +63,7 @@ const further = (a: CursorPos, b: CursorPos): CursorPos => (a.seg !== b.seg ? (a
  *  - reading log: both sets of entries, and for the same reading on the same day the wider one;
  *  - rhythms: per rhythm, the later edit (see mergeRhythms);
  *  - readings setup: the later edit;
+ *  - timer sessions: both sets by id, a stopped copy over a running one;
  *  - bookmarks: from the side that logged that reading most recently, or the further
  *    position when both logged it on the same day.
  *
@@ -63,6 +71,18 @@ const further = (a: CursorPos, b: CursorPos): CursorPos => (a.seg !== b.seg ? (a
  * it, and a bookmark moved backwards by hand would lose to the further one. Both need
  * per-change timestamps (the October design's diary lines) to fix properly.
  */
+/** Both devices' sessions by id; a stopped copy wins over a still-running one. Newest first.
+ *  ponytail: lives in the one user_state row (a few KB a month); its own table once it is big. */
+export function mergeSessions(local?: FocusSession[], remote?: FocusSession[]): FocusSession[] | undefined {
+  if (!local || !remote) return local ?? remote;
+  const byId = new Map(local.map((s) => [s.id, s]));
+  for (const r of remote) {
+    const l = byId.get(r.id);
+    if (!l || (!l.stoppedAt && r.stoppedAt)) byId.set(r.id, r);
+  }
+  return [...byId.values()].sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
+}
+
 export function mergeDayState(local: DayState, remote: DayState): DayState {
   const log = new Map<string, ReadingEntry>();
   for (const e of [...local.readingLog, ...remote.readingLog]) {
@@ -91,5 +111,6 @@ export function mergeDayState(local: DayState, remote: DayState): DayState {
     readingLog: [...log.values()].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)), // newest first
     rhythms: mergeRhythms(local.rhythms, remote.rhythms),
     readingsSetup: mergeSetup(local.readingsSetup, remote.readingsSetup),
+    focusSessions: mergeSessions(local.focusSessions, remote.focusSessions),
   };
 }

@@ -90,8 +90,10 @@ week (her answer 2026-12-21), so the week board leaves Not now. Build in this or
    Lâhikası p. 238; Ummah Accelerator weeks from 16 Dec with a daily outreach count and
    check-ins on 14 Jan, 13 Feb and 15 Mar; daily blocks for MIN, the influencer checker,
    LaunchGood and Nidham that come back on Today until done (built on Rhythms, item 10). All seed data.
-3. **13. LaunchGood work log.** One tap to start and stop on the LaunchGood block, minutes per
-   day and week. Uses the timer (item 5) and brings up the parked time log.
+3. **13. Time log: where my hours really go** (her words 2026-12-21: "analyse on what really I am
+   spending my time and how I can improve my life"). First part built with item 12: ▶ on every work
+   block on Today, minutes shown on the row, every timer session saved in `user_state`. Still to
+   build: a weekly view of hours per block and area. Analytics later, on the same saved sessions.
 4. **14. Easier Cevşen and Qur'an tracking** (asked 2026-12-21: "not quite interactive, it just
    adds pages"). Tap-first instead of typing numbers. Mockup on a Claude Design canvas first.
 5. **6. The Islamic day**, then **8. Planning between prayers** grown into the daily planner:

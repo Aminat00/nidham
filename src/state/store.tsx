@@ -342,7 +342,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         console.warn('[store] ticks and readings are NOT backed up this session:', ds.message);
         return;
       }
-      const local = { completions: [...completionsRef.current], ibadahCursors: ibadahCursorsRef.current, readingLog: readingLogRef.current, rhythms: rhythmsRef.current, readingsSetup: setupRef.current };
+      const local = { completions: [...completionsRef.current], ibadahCursors: ibadahCursorsRef.current, readingLog: readingLogRef.current, rhythms: rhythmsRef.current, readingsSetup: setupRef.current, focusSessions: focusSessionsRef.current };
       if (ds.state) {
         const merged = mergeDayState(local, ds.state);
         const done = new Set(merged.completions);
@@ -351,6 +351,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setReadingLog(merged.readingLog);
         if (merged.rhythms) setAllRhythms(merged.rhythms);
         if (merged.readingsSetup) setSetupState(merged.readingsSetup);
+        if (merged.focusSessions) setFocusSessions(merged.focusSessions);
         // Today's prayers and tesbihat ticked on another device show as done here too.
         setItemsById((prev) => {
           const next = { ...prev };
@@ -417,7 +418,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (cloudSaveTimer.current) clearTimeout(cloudSaveTimer.current);
       cloudSaveTimer.current = setTimeout(() => {
         saveAll(userId, Object.values(itemsById).filter(isSynced), feedIds);
-        if (dayStateReadyRef.current === userId) saveDayState(userId, { completions: [...completions], ibadahCursors, readingLog, rhythms: allRhythms, readingsSetup });
+        if (dayStateReadyRef.current === userId) saveDayState(userId, { completions: [...completions], ibadahCursors, readingLog, rhythms: allRhythms, readingsSetup, focusSessions });
       }, 600);
     }
   }, [itemsById, feedIds, deletedIds, completions, ibadahCursors, readingLog, focusSessions, allRhythms, readingsSetup, userId]);
@@ -558,6 +559,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const id = running.itemId;
     if (id.startsWith('ib_')) {
       setCompletions((c) => { const n = new Set(c); n.add(`${id}|${today}`); return n; });
+    } else if (id.startsWith('rh_')) {
+      setCompletions((c) => { const n = new Set(c); n.add(rhythmKey(id.slice(3), today)); return n; });
     } else if (itemsRef.current[id] && itemsRef.current[id].status !== 'done') {
       toggleDone(id);
     }

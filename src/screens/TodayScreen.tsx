@@ -14,8 +14,10 @@ import type { Item } from '../types/item';
 import { ProfileButton } from '../components/ProfileButton';
 import { RisaleToday } from '../components/RisaleToday';
 import { Badge, CheckBox, Dot, EnergyDot, TimelineNode } from '../components/primitives';
-import { RepeatIcon } from '../components/Icons';
-import type { DueRhythm } from '../data/rhythms';
+import { PlayIcon, RepeatIcon } from '../components/Icons';
+import { blockMinutes, weekOf, type DueRhythm } from '../data/rhythms';
+import { minutesOn } from '../state/focusLog';
+import { ib, ibt } from '../i18n/ibadahStrings';
 import { amiri, colors, ff, fs, space } from '../theme/tokens';
 import { row, startSide, textStart, writingDirection } from '../theme/rtl';
 import { useI18n } from '../i18n/I18nContext';
@@ -218,7 +220,7 @@ function deadlineLabel(item: Item, lang: Lang, today: string): string | null {
 /** Dunya task card — grouped rows with checkbox, energy dot, urgent/deadline. */
 function DunyaCard({ items, rhythms, flush, onPush, onOpenTask, nextStepTitles }: { items: Item[]; rhythms: DueRhythm[]; flush?: boolean; onPush: (id: string) => void; onOpenTask: (id: string) => void; nextStepTitles: Record<string, string> }) {
   const { strings, lang, isRTL, today } = useDunya();
-  const { toggleDone, toggleRhythm } = useStore();
+  const { toggleDone, toggleRhythm, startFocus, focusSessions } = useStore();
   return (
     <View style={[styles.dunyaCard, flush ? styles.dunyaFlush : indentStart(isRTL)]}>
       {items.map((item, i) => {
@@ -258,6 +260,15 @@ function DunyaCard({ items, rhythms, flush, onPush, onOpenTask, nextStepTitles }
       })}
       {rhythms.map(({ rhythm, due, overdue, done }, i) => {
         const ago = dayDiff(due, today);
+        // What a work block shows under its title: its hours, the plan week, minutes timed today.
+        const week = rhythm.weekFrom ? weekOf(rhythm.weekFrom, today) : null;
+        const min = minutesOn(focusSessions, `rh_${rhythm.id}`, today);
+        const meta = [
+          rhythm.start && rhythm.end ? `${digits(rhythm.start, lang)}–${digits(rhythm.end, lang)}` : '',
+          week ? fmt(strings.weekN, { n: digits(week, lang) }) : '',
+          rhythm.note ?? '',
+          min > 0 ? ibt(lang, 'minToday', { n: digits(min, lang) }) : '',
+        ].filter(Boolean).join(' · ');
         return (
           <View key={rhythm.id} style={[styles.dunyaRow, { flexDirection: row(isRTL) }, items.length + i > 0 && styles.dunyaDivider]}>
             <CheckBox checked={done} onPress={() => toggleRhythm(rhythm.id)} size={18} />
@@ -266,13 +277,18 @@ function DunyaCard({ items, rhythms, flush, onPush, onOpenTask, nextStepTitles }
               <Text style={[styles.dunyaTitle, done && styles.mutedStrike, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]} numberOfLines={1}>
                 {rhythm.title}
               </Text>
-              {(rhythm.note || overdue) && (
+              {(meta || overdue) && (
                 <View style={[styles.dunyaMetaRow, { flexDirection: row(isRTL) }]}>
-                  {rhythm.note ? <Text style={styles.dunyaMeta} numberOfLines={1}>{rhythm.note}</Text> : null}
+                  {meta ? <Text style={styles.dunyaMeta} numberOfLines={1}>{meta}</Text> : null}
                   {overdue && <Badge label={`${strings.overdue} · ${ago === 1 ? strings.yesterday : fmt(strings.daysAgoTmpl, { n: digits(ago, lang) })}`} tone="deadline" />}
                 </View>
               )}
             </View>
+            {!done && (
+              <Pressable onPress={() => startFocus(`rh_${rhythm.id}`, blockMinutes(rhythm))} style={styles.playBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel={ib(lang, 'startTimer')}>
+                <PlayIcon size={11} color={colors.green} />
+              </Pressable>
+            )}
           </View>
         );
       })}
@@ -459,6 +475,7 @@ function indentStart(isRTL: boolean) {
 }
 
 const styles = StyleSheet.create({
+  playBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' },
   screen: { flex: 1, backgroundColor: colors.cream },
   content: { paddingHorizontal: space.screen, paddingTop: 8, paddingBottom: 40 },
 

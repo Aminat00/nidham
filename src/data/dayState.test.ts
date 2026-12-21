@@ -1,4 +1,5 @@
-import { mergeDayState, parseDayState, type DayState } from './dayState';
+import { mergeDayState, mergeSessions, parseDayState, type DayState } from './dayState';
+import type { FocusSession } from '../types/focus';
 
 const empty: DayState = { completions: [], ibadahCursors: {}, readingLog: [] };
 
@@ -102,5 +103,21 @@ describe('parseDayState', () => {
       ibadahCursors: { khatm: { seg: 0, page: 5 } },
       readingLog: [{ date: '2026-11-15', key: 'khatm', from: 0, to: 5 }],
     });
+  });
+});
+
+describe('timer sessions in the cloud (time log)', () => {
+  const s = (id: string, startedAt: string, stoppedAt: string | null): FocusSession =>
+    ({ id, itemId: 'rh_lg', startedAt, stoppedAt, pausedMs: 0, interruptions: 0, window: 'morning', day: startedAt.slice(0, 10) }) as unknown as FocusSession;
+  it('keeps both devices sessions, a stopped copy over a running one, newest first', () => {
+    const local = [s('a', '2026-12-21T06:00:00Z', null), s('b', '2026-12-20T06:00:00Z', '2026-12-20T08:00:00Z')];
+    const remote = [s('a', '2026-12-21T06:00:00Z', '2026-12-21T07:00:00Z'), s('c', '2026-12-21T10:00:00Z', '2026-12-21T11:00:00Z')];
+    expect(mergeSessions(local, remote)!.map((x) => [x.id, !!x.stoppedAt])).toEqual([['c', true], ['a', true], ['b', true]]);
+    expect(mergeSessions(undefined, remote)).toBe(remote);
+  });
+  it('reads sessions back from a cloud row and drops junk', () => {
+    const st = parseDayState({ focusSessions: [s('a', '2026-12-21T06:00:00Z', null), { nope: 1 }] });
+    expect(st.focusSessions).toHaveLength(1);
+    expect(parseDayState({}).focusSessions).toBeUndefined();
   });
 });

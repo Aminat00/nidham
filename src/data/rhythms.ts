@@ -7,7 +7,7 @@
  */
 
 import type { Area, Window } from '../types/item';
-import { addDays, weekdayIndex } from '../utils/dates';
+import { addDays, dayDiff, weekdayIndex } from '../utils/dates';
 
 export type RhythmRule =
   /** On set weekdays (0 = Sunday … 6 = Saturday): prep before a weekly anchor. */
@@ -26,6 +26,11 @@ export interface Rhythm {
   rule: RhythmRule;
   /** What it prepares for, e.g. "for Thursday suhba". */
   note?: string;
+  /** A set time, "HH:mm", for a work block (07:00–09:00). Both or neither. */
+  start?: string;
+  end?: string;
+  /** Day 1 of week 1 of a plan (Ummah Accelerator from 2026-12-16): Today shows "Week n". */
+  weekFrom?: string;
   /** The day it was added. Nothing is due before it. */
   since: string;
   /** Time of her last edit; '' for an untouched seed row. When two devices merge, the later edit wins. */
@@ -119,10 +124,34 @@ function isRule(v: unknown): v is RhythmRule {
   return v.kind === 'every' && Number.isInteger(v.days) && (v.days as number) >= 1 && (v.weekday === undefined || isDay(v.weekday));
 }
 
+const isHHmm = (v: unknown): v is string => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+/** Week n (1-based) of a plan that started on `from`, or null before it starts. */
+export function weekOf(from: string, today: string): number | null {
+  const d = dayDiff(from, today);
+  return d < 0 ? null : Math.floor(d / 7) + 1;
+}
+
+/** Minutes between "HH:mm" times, or null if either is missing. */
+export function blockMinutes(r: Pick<Rhythm, 'start' | 'end'>): number | null {
+  if (!r.start || !r.end) return null;
+  const m = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  return (m(r.end) - m(r.start) + 1440) % 1440 || null;
+}
+
 /** Read a list from the cloud or a backup defensively: malformed rows are dropped. Not a list = never seeded. */
 export function parseRhythms(raw: unknown): Rhythm[] | undefined {
   if (!Array.isArray(raw)) return undefined;
-  return raw.filter(
+  return raw.map((r) => {
+    if (!isObj(r)) return r;
+    const { start, end, weekFrom, ...rest } = r;
+    return {
+      ...rest,
+      ...(isHHmm(start) && isHHmm(end) ? { start, end } : {}),
+      ...(isDate(weekFrom) ? { weekFrom } : {}),
+    };
+  }).filter(
     (r): r is Rhythm =>
       isObj(r) &&
       typeof r.id === 'string' &&

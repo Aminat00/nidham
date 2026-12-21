@@ -100,6 +100,7 @@ export interface Strings {
   editRhythm: string;
   rhythmTitlePh: string;
   rhythmRepeats: string;   // section label, and the label of the "repeats" mark on Today
+  weekN: string;           // "Week {n}" of a plan, on a rhythm
   ruleWeekdays: string;
   ruleEvery: string;
   everyDaysTmpl: string;   // "every {n} days"
@@ -250,6 +251,7 @@ export const UI: Record<Lang, Strings> = {
     editRhythm: 'Edit rhythm',
     rhythmTitlePh: 'What to do',
     rhythmRepeats: 'Repeats',
+    weekN: 'Week {n}',
     ruleWeekdays: 'On set days',
     ruleEvery: 'Every few days',
     everyDaysTmpl: 'every {n} days',
@@ -395,6 +397,7 @@ export const UI: Record<Lang, Strings> = {
     editRhythm: 'Düzenli işi düzenle',
     rhythmTitlePh: 'Ne yapılacak',
     rhythmRepeats: 'Tekrar',
+    weekN: '{n}. hafta',
     ruleWeekdays: 'Belirli günlerde',
     ruleEvery: 'Birkaç günde bir',
     everyDaysTmpl: '{n} günde bir',
@@ -540,6 +543,7 @@ export const UI: Record<Lang, Strings> = {
     editRhythm: 'تعديل العمل المتكرر',
     rhythmTitlePh: 'ماذا ستفعل',
     rhythmRepeats: 'يتكرر',
+    weekN: 'الأسبوع {n}',
     ruleWeekdays: 'في أيام محددة',
     ruleEvery: 'كل بضعة أيام',
     everyDaysTmpl: 'كل {n} أيام',
