@@ -121,3 +121,21 @@ describe('timer sessions in the cloud (time log)', () => {
     expect(parseDayState({}).focusSessions).toBeUndefined();
   });
 });
+
+describe('Risale position merge with a personal book order (bug 2026-12-21)', () => {
+  const base: DayState = { completions: [], ibadahCursors: {}, readingLog: [] };
+  const setup = { off: [], perDay: {}, risaleOrder: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 7, 13, 14], updatedAt: 'x' };
+  it("a new device's starting spot never beats a real saved spot", () => {
+    const fresh = { ...base, ibadahCursors: { risale: { seg: 3, page: 0 } } }; // SEED: İşârât, p. 0
+    const cloud = { ...base, ibadahCursors: { risale: { seg: 0, page: 238 } }, readingsSetup: setup };
+    expect(mergeDayState(fresh, cloud).ibadahCursors.risale).toEqual({ seg: 0, page: 238 });
+    expect(mergeDayState(cloud, fresh).ibadahCursors.risale).toEqual({ seg: 0, page: 238 });
+  });
+  it('compares books by their place in the order, not by id', () => {
+    const a = { ...base, ibadahCursors: { risale: { seg: 0, page: 250 } }, readingsSetup: setup }; // Kastamonu, 1st
+    const b = { ...base, ibadahCursors: { risale: { seg: 2, page: 10 } } }; // Barla, 3rd
+    const c = { ...base, ibadahCursors: { risale: { seg: 7, page: 10 } } }; // İman ve Küfür, 13th
+    expect(mergeDayState(a, b).ibadahCursors.risale).toEqual({ seg: 2, page: 10 });
+    expect(mergeDayState(a, c).ibadahCursors.risale).toEqual({ seg: 7, page: 10 });
+  });
+});
