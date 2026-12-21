@@ -39,6 +39,7 @@ import { RISALE_BOOKS, SEED_CURSORS, advanceBy, clipTodayAt, fromOldRisaleOrder,
 import { mergeDayState } from '../data/dayState';
 import { fetchDayState, saveDayState, deleteDayState } from '../data/dayStateRepo';
 import { rhythmKey, rhythmsOn, seedRhythms, type DueRhythm, type Rhythm } from '../data/rhythms';
+import { DEFAULT_SETUP, type ReadingsSetup } from '../data/readingsSetup';
 
 /** Minimum "Nidham is scheduling…" duration — keeps the moment calm, never jumpy. */
 const MIN_THINKING_MS = 1500;
@@ -164,6 +165,10 @@ interface StoreValue {
   deleteRhythm: (id: string) => void;
   /** Tick or untick a rhythm for today (the day it was actually done). */
   toggleRhythm: (id: string) => void;
+
+  /* ---- Readings setup (per person) ---- */
+  readingsSetup: ReadingsSetup;
+  setReadingsSetup: (s: Omit<ReadingsSetup, 'updatedAt'>) => void;
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -197,6 +202,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [focusSessions, setFocusSessions] = useState<FocusSession[]>([]);
   // Her rhythms, removals included (so a removal reaches her other devices).
   const [allRhythms, setAllRhythms] = useState<Rhythm[]>([]);
+  const [readingsSetup, setSetupState] = useState<ReadingsSetup>(DEFAULT_SETUP);
 
   const phaseRef = useRef<Phase>('idle');
   phaseRef.current = phase;
@@ -224,6 +230,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   focusSessionsRef.current = focusSessions;
   const rhythmsRef = useRef(allRhythms);
   rhythmsRef.current = allRhythms;
+  const setupRef = useRef(readingsSetup);
+  setupRef.current = readingsSetup;
   const timesRef = useRef<Times>(PRAYER_TIMES);
   timesRef.current = live?.times ?? PRAYER_TIMES;
 
@@ -274,6 +282,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       // Her seed list, once per device; the cloud merge below keeps any edits she made elsewhere.
       setAllRhythms(persisted?.rhythms ?? seedRhythms(today));
+      if (persisted?.readingsSetup) setSetupState(persisted.readingsSetup);
       setItemsById(byId);
       hydratedRef.current = true;
       setHydrated(true);
@@ -333,7 +342,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         console.warn('[store] ticks and readings are NOT backed up this session:', ds.message);
         return;
       }
-      const local = { completions: [...completionsRef.current], ibadahCursors: ibadahCursorsRef.current, readingLog: readingLogRef.current, rhythms: rhythmsRef.current };
+      const local = { completions: [...completionsRef.current], ibadahCursors: ibadahCursorsRef.current, readingLog: readingLogRef.current, rhythms: rhythmsRef.current, readingsSetup: setupRef.current };
       if (ds.state) {
         const merged = mergeDayState(local, ds.state);
         const done = new Set(merged.completions);
@@ -341,6 +350,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setIbadahCursors({ ...SEED_CURSORS, ...merged.ibadahCursors });
         setReadingLog(merged.readingLog);
         if (merged.rhythms) setAllRhythms(merged.rhythms);
+        if (merged.readingsSetup) setSetupState(merged.readingsSetup);
         // Today's prayers and tesbihat ticked on another device show as done here too.
         setItemsById((prev) => {
           const next = { ...prev };
@@ -401,16 +411,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (SEED_IDS.has(it.id)) overrides[it.id] = { status: it.status, day: it.day };
       else captures.push(it);
     }
-    saveState({ overrides, captures, feedIds, deletedIds: [...deletedIds], completions: [...completions], ibadahCursors, readingLog, focusSessions, rhythms: allRhythms }, userId);
+    saveState({ overrides, captures, feedIds, deletedIds: [...deletedIds], completions: [...completions], ibadahCursors, readingLog, focusSessions, rhythms: allRhythms, readingsSetup }, userId);
 
     if (userId && cloudPulledRef.current === userId) {
       if (cloudSaveTimer.current) clearTimeout(cloudSaveTimer.current);
       cloudSaveTimer.current = setTimeout(() => {
         saveAll(userId, Object.values(itemsById).filter(isSynced), feedIds);
-        if (dayStateReadyRef.current === userId) saveDayState(userId, { completions: [...completions], ibadahCursors, readingLog, rhythms: allRhythms });
+        if (dayStateReadyRef.current === userId) saveDayState(userId, { completions: [...completions], ibadahCursors, readingLog, rhythms: allRhythms, readingsSetup });
       }, 600);
     }
-  }, [itemsById, feedIds, deletedIds, completions, ibadahCursors, readingLog, focusSessions, allRhythms, userId]);
+  }, [itemsById, feedIds, deletedIds, completions, ibadahCursors, readingLog, focusSessions, allRhythms, readingsSetup, userId]);
 
   const upsertItems = useCallback((incoming: Item[]) => {
     setItemsById((prev) => {
@@ -533,7 +543,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const pos = positionOn(key, ibadahCursorsRef.current, readingLogRef.current, today);
     // Pages actually moved (the corpus can end before the number typed).
     const read = pos ? advanceBy(key, pos, pages).spans.reduce((n, sp) => n + sp.to - sp.from, 0) : 0;
-    const outcome = readOn(readingLogRef.current, key, today) + read >= dailyTarget(key) ? 'completed' : 'abandoned';
+    const outcome = readOn(readingLogRef.current, key, today) + read >= dailyTarget(key, setupRef.current) ? 'completed' : 'abandoned';
     if (read > 0) logReading(key, read);
     setFocusSessions((list) => list.map((s) => (s.id === running.id ? stopSession(s, nowISO(), read, outcome) : s)));
   }, [today, nowISO, logReading]);
@@ -583,6 +593,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         : [...list, { id: 'r' + Date.now().toString(36), since: today, ...fields }],
     );
   }, [today]);
+
+  const setReadingsSetup = useCallback((next: Omit<ReadingsSetup, 'updatedAt'>) => {
+    setSetupState({ ...next, updatedAt: new Date().toISOString() });
+  }, []);
 
   const deleteRhythm = useCallback((id: string) => {
     setAllRhythms((list) => list.map((r) => (r.id === id ? { ...r, deleted: true, updatedAt: new Date().toISOString() } : r)));
@@ -894,6 +908,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       saveRhythm,
       deleteRhythm,
       toggleRhythm,
+      readingsSetup,
+      setReadingsSetup,
     }),
     [
       phase,
@@ -950,6 +966,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       saveRhythm,
       deleteRhythm,
       toggleRhythm,
+      readingsSetup,
+      setReadingsSetup,
     ],
   );
 

@@ -22,6 +22,7 @@ import { ib, ibt } from '../i18n/ibadahStrings';
 import { Dropdown } from './Dropdown';
 import { ThoughtCapture, clockSince } from './focusParts';
 import { RISALE_BOOKS, advanceBy, todayPortion, type CursorPos } from '../data/ibadah';
+import { dailyTarget } from '../data/wird';
 import { elapsedMin, minutesPerPage, runningSession } from '../state/focusLog';
 
 type Mode = 'idle' | 'stop' | 'move';
@@ -31,7 +32,7 @@ const toInt = (t: string) => parseInt(t.replace(/[^0-9]/g, '') || '0', 10);
 export function RisaleToday({ variant = 'card', style }: { variant?: 'card' | 'inline' | 'focus'; style?: ViewStyle }) {
   const { lang, isRTL } = useI18n();
   const { today, nowISO } = useClock();
-  const { ibadahCursors, readingLog, focusSessions, logReading, startReading, stopReading, discardReading, setCursor } = useStore();
+  const { ibadahCursors, readingLog, focusSessions, logReading, startReading, stopReading, discardReading, setCursor, readingsSetup } = useStore();
   const [mode, setMode] = useState<Mode>('idle');
   const [pagesText, setPagesText] = useState('');
   const [moveSeg, setMoveSeg] = useState(0);
@@ -39,7 +40,7 @@ export function RisaleToday({ variant = 'card', style }: { variant?: 'card' | 'i
   const [, setTick] = useState(0);
 
   const pos = ibadahCursors.risale;
-  const portion = todayPortion(readingLog, pos, today);
+  const portion = todayPortion(readingLog, pos, today, dailyTarget('risale', readingsSetup));
   const left = Math.max(0, portion.target - portion.read);
   const mpp = minutesPerPage(focusSessions, 'ib_risale');
   const running = runningSession(focusSessions);

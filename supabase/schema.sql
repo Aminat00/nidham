@@ -84,7 +84,7 @@ create policy "user_state is self-owned" on public.user_state
 
 -- --------------------------------------------------------- updated_at touch ---
 create or replace function public.touch_updated_at()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql set search_path = public as $$
 begin
   new.updated_at = now();
   return new;
@@ -117,3 +117,7 @@ $$;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- Trigger-only: nobody calls it over /rest/v1/rpc (2026-12-21). The same goes for Supabase's
+-- rls_auto_enable event trigger: see migration-2026-12-21-lock-functions.sql.
+revoke execute on function public.handle_new_user() from public, anon, authenticated;

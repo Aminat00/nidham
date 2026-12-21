@@ -115,9 +115,10 @@ export const BINARY_DEFS: BinaryDef[] = [...QURAN_DEFS, ...AWRAD_DEFS];
 /** How many things there are to do in a day: the readings plus the ticks. */
 export const DAILY_ITEMS = CURSOR_ORDER.length + BINARY_DEFS.length;
 
-/** The user's real starting positions. Risale = Kastamonu Lâhikası (index 0), page 181 (2026-12-09). */
+/** Where a new person starts: the first book's opening (the reader's first page is p. 4). Aminat's own
+ *  position lives in her saved state; anyone sets theirs with "Change position" (2026-12-21). */
 export const SEED_CURSORS: Record<CursorKey, CursorPos> = {
-  risale: { seg: 0, page: 181 },
+  risale: { seg: 0, page: 3 },
   khatm: { seg: 0, page: 0 },
   jawshan: { seg: 0, page: 0 },
   hizb: { seg: 0, page: 0 },

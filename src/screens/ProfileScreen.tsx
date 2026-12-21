@@ -6,7 +6,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Location from 'expo-location';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { amiri, colors, ff, fs, radius, space } from '../theme/tokens';
@@ -17,6 +17,8 @@ import { useSettings } from '../state/settings';
 import { useStore } from '../state/store';
 import { LanguageToggle } from '../components/LanguageToggle';
 import { BackButton } from '../components/BackButton';
+import { ReadingsSetupCard } from '../components/ReadingsSetupCard';
+import { ib } from '../i18n/ibadahStrings';
 import { Dropdown } from '../components/Dropdown';
 import { CALC_METHODS } from '../data/prayerTimes';
 import { usePrayerTimes } from '../data/PrayerTimesContext';
@@ -193,7 +195,7 @@ export function ProfileScreen({ onClose, gate = false }: { onClose?: () => void;
         <LanguageToggle />
       </View>
 
-      <View style={styles.body}>
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={[styles.brand, { flexDirection: row(isRTL) }]}>
           <Text style={styles.brandName}>Nidham</Text>
           <Text style={styles.brandScript}>نِظام</Text>
@@ -285,6 +287,14 @@ export function ProfileScreen({ onClose, gate = false }: { onClose?: () => void;
           </View>
         </View>
 
+        {/* My readings — which show, and pages a day (each person's own) */}
+        {!gate && (
+          <View style={styles.section}>
+            <Text style={[styles.sectionLabel, { textAlign: textStart(isRTL) }]}>{ib(lang, 'setupTitle').toUpperCase()}</Text>
+            <ReadingsSetupCard />
+          </View>
+        )}
+
         {/* Hijri date — Umm al-Qura, with a day's adjustment either way */}
         <View style={styles.section}>
           <Text style={[styles.sectionLabel, { textAlign: textStart(isRTL) }]}>{strings.hijriCalendar.toUpperCase()}</Text>
@@ -314,7 +324,7 @@ export function ProfileScreen({ onClose, gate = false }: { onClose?: () => void;
         </View>
 
         {/* Reset all data — hidden for now (kept in code, not surfaced in the UI). */}
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }

@@ -51,7 +51,7 @@ const toInt = (t: string) => parseInt(t.replace(/[^0-9]/g, '') || '0', 10);
 function GenericFocus({ session }: { session: FocusSession }) {
   const { lang, isRTL } = useI18n();
   const { today } = useClock();
-  const { getItem, ibadahCursors, readingLog, stopReading, stopFocus, discardReading } = useStore();
+  const { getItem, ibadahCursors, readingLog, stopReading, stopFocus, discardReading, readingsSetup } = useStore();
   const [, setTick] = useState(0);
   const [stopping, setStopping] = useState(false);
   const [countText, setCountText] = useState('');
@@ -73,7 +73,7 @@ function GenericFocus({ session }: { session: FocusSession }) {
   let detail = '';
   if (cursorKey) {
     const read = readOn(readingLog, cursorKey, today);
-    const target = dailyTarget(cursorKey);
+    const target = dailyTarget(cursorKey, readingsSetup);
     if (parts) detail = `${digits(read, lang)} / ${digits(target, lang)}`;
     else {
       const p = todayPortion(readingLog, positionOn(cursorKey, ibadahCursors, readingLog, today), today, target, cursorKey);

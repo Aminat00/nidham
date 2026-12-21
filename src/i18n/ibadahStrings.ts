@@ -104,6 +104,12 @@ const T: Record<string, Triple> = {
   captureThought: ['Capture a thought', 'Aklına geleni yaz', 'دوّن خاطرة'],
   thoughtHint: ['A thought, for later', 'Sonraya bir düşünce', 'خاطرة لوقت لاحق'],
   thoughtsSaved: ['{n} saved to Tasks', '{n} tanesi Görevlere kaydedildi', 'حُفظ {n} في المهام'],
+  // readings setup (Profile)
+  setupTitle: ['My readings', 'Okumalarım', 'أورادي'],
+  setupHint: ['Tap to turn a reading on or off. Set your start with “Change position” on its card.', 'Açmak ya da kapatmak için dokun. Başlangıcı kartındaki “Konumu değiştir” ile ayarla.', 'اضغط لتشغيل الورد أو إيقافه. حدّد البداية من «غيّر الموضع» في بطاقته.'],
+  setupPerDay: ['{n} pages a day', 'günde {n} sayfa', '{n} صفحة يوميًا'],
+  less: ['Fewer pages', 'Daha az sayfa', 'صفحات أقل'],
+  more: ['More pages', 'Daha çok sayfa', 'صفحات أكثر'],
   // practice names
   risale: ['Risale-i Nur', 'Risale-i Nur', 'رسائل النور'],
   khatm: ['Qurʾān khatm', 'Kur’an hatmi', 'ختمة القرآن'],

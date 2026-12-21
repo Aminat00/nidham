@@ -3,7 +3,7 @@
 The one place that says what we're building now, what's next, and what is parked.
 Every plan and spec under `docs/` is reference material. If one of them disagrees with this file, this file wins.
 
-**Last updated:** 2026-12-13
+**Last updated:** 2026-12-21
 
 ## Three rules
 
@@ -81,6 +81,38 @@ prayer times follow Diyanet (they differ on 60 days of 2026; item 7 fixes it).
 
 ## Now
 
+**Order, decided 2026-12-21.** Aminat asked for a planner, a LaunchGood log, her 90-day plan and
+tester readiness in one go, and to build them one by one. Nidham now replaces Sunsama for the
+week (her answer 2026-12-21), so the week board leaves Not now. Build in this order:
+
+1. **11. Tester readiness** (below, in progress).
+2. **12. 90-day plan.** Her words: "I always forget to work on it." Risale from Kastamonu
+   Lâhikası p. 238; Ummah Accelerator weeks from 16 Dec with a daily outreach count and
+   check-ins on 14 Jan, 13 Feb and 15 Mar; daily blocks for MIN, the influencer checker,
+   LaunchGood and Nidham that come back on Today until done (built on Rhythms, item 10). All seed data.
+3. **13. LaunchGood work log.** One tap to start and stop on the LaunchGood block, minutes per
+   day and week. Uses the timer (item 5) and brings up the parked time log.
+4. **14. Easier Cevşen and Qur'an tracking** (asked 2026-12-21: "not quite interactive, it just
+   adds pages"). Tap-first instead of typing numbers. Mockup on a Claude Design canvas first.
+5. **6. The Islamic day**, then **8. Planning between prayers** grown into the daily planner:
+   the five prayers as milestones, an hour-by-hour view, simple and tap-first (ADHD).
+6. **15. Week and month views**, Maghrib to Maghrib, prayers as rows (earlier layouts:
+   https://claude.ai/artifact/TwjNEhJSJoGAzekYpGPJRq).
+
+Items 9, 6a, 4 and 7 below keep their place after these unless she moves them.
+
+**11. Tester readiness (asked 2026-12-21).** Built on branch `tester-readiness`:
+`supabase/migration-2026-12-21-lock-functions.sql` stops anyone calling `handle_new_user` and
+`rls_auto_enable` over the API (both stay working as triggers) and pins `touch_updated_at`'s
+search path; "My readings" in Profile lets each person turn readings on or off and set Risale and
+Qur'an pages a day (synced in `user_state`); a new person starts Risale at the first book's opening
+and sets their own spot with "Change position". The profile row on sign-up already worked live
+(2 users, 2 profiles on 2026-12-21).
+Done when: `readingsSetup.test.ts` passes; the migration is run (with her OK) and the Supabase
+security advisor shows no SECURITY DEFINER warnings; leaked-password protection is on (she turns it
+on in the dashboard: Authentication → Sign In / Providers → Email); a test sign-up gets a profile row.
+
+
 **Waiting (2026-12-12):** 6a is built on branch `claude/say-it-logs-it-af14d7` and waits for item 9,
 because it needs the AI.
 
@@ -156,8 +188,8 @@ minute, for 365 days; a placed chore shows in its window and its minutes leave t
   is read on the last day; an excused day is made up later by her, not her partner.
 - Time log (asked 2026-12-12): every timer session goes to the cloud, not only the device, plus
   one-tap or Shortcut "doing: X"; later a weekly view of where the hours went by area.
-- Desktop week board (prayer windows as rows, days as columns, Maghrib to Maghrib). Parked
-  2026-12-08: Sunsama covers week planning for now. Layouts canvas: https://claude.ai/artifact/TwjNEhJSJoGAzekYpGPJRq
+- Each person's own Risale-i Nur book order (asked 2026-12-21). Today the 13-book order is hers
+  for everyone; pages a day and the starting spot are per person (item 11).
 - Learning task estimates from the focus log (the estimator). Designed and parked:
   `docs/decisions/0007-estimate-cap.md`, `docs/superpowers/specs/2026-10-19-estimate-learner-design.md`, `src/types/focus.ts`
 - "I'm stuck" (asked 2026-12-09, a day she couldn't start work): she says the mess, Nidham

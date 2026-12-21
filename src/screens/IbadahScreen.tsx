@@ -22,11 +22,6 @@ import { minutesOn, minutesPerPage } from '../state/focusLog';
 import { ConsistencyCard } from '../components/ConsistencyCard';
 import { RisaleToday } from '../components/RisaleToday';
 import {
-  AWRAD_DEFS,
-  QURAN_DEFS,
-  CURSOR_DEFS,
-  CURSOR_ORDER,
-  DAILY_ITEMS,
   RISALE_BOOKS,
   RISALE_TOTAL,
   positionOn,
@@ -37,6 +32,7 @@ import {
   type CursorKey,
 } from '../data/ibadah';
 import { dailyTarget, readOn, readingDoneOn } from '../data/wird';
+import { activeReadings, defOf } from '../data/readingsSetup';
 import type { Lang } from '../i18n/strings';
 import type { Window } from '../types/item';
 
@@ -71,7 +67,9 @@ function hijriLine(lang: Lang, offsetDays: number): string {
 
 export function IbadahScreen() {
   const { lang, isRTL } = useI18n();
-  const { ibadahCursors, readingLog, today, logReading, setCursor, toggleWird, isWirdDone, streakOf, focusSessions, startFocus } = useStore();
+  const { ibadahCursors, readingLog, today, logReading, setCursor, toggleWird, isWirdDone, streakOf, focusSessions, startFocus, readingsSetup } = useStore();
+  // This person's readings: only the ones they keep on, with their pages a day.
+  const { cursors: CURSOR_ORDER, quran: QURAN_DEFS, awrad: AWRAD_DEFS, total: DAILY_ITEMS } = activeReadings(readingsSetup);
   const { hijriOffset } = useSettings();
   // "Change position" for a page reading other than Risale (the Qur'an): which card is open, and its page.
   const [moving, setMoving] = useState<CursorKey | null>(null);
@@ -81,8 +79,9 @@ export function IbadahScreen() {
   // page — so a small number can't rewind you. Pre-fills what is left of today's portion
   // (one sitting's step for Cevşen), and 0 once the day's portion is read.
   const defaultCount = (k: CursorKey) => {
-    const left = Math.max(0, dailyTarget(k) - readOn(readingLog, k, today));
-    return CURSOR_DEFS[k].cadence.kind === 'daily' ? Math.min(paceOf(CURSOR_DEFS[k]), left) : left;
+    const left = Math.max(0, dailyTarget(k, readingsSetup) - readOn(readingLog, k, today));
+    const def = defOf(k, readingsSetup);
+    return def.cadence.kind === 'daily' ? Math.min(paceOf(def), left) : left;
   };
   const [counts, setCounts] = useState<Record<string, number>>(() => Object.fromEntries(CURSOR_ORDER.map((k) => [k, defaultCount(k)])));
   const [showBooks, setShowBooks] = useState(false);
@@ -90,7 +89,7 @@ export function IbadahScreen() {
   useEffect(() => {
     setCounts(Object.fromEntries(CURSOR_ORDER.map((k) => [k, defaultCount(k)])));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ibadahCursors, readingLog, today]);
+  }, [ibadahCursors, readingLog, today, readingsSetup]);
 
   const bookName = (i: number) => (lang === 'ar' ? RISALE_BOOKS[i]?.ar : RISALE_BOOKS[i]?.name) ?? '';
 
@@ -126,7 +125,7 @@ export function IbadahScreen() {
 
   const quranDone = QURAN_DEFS.filter((a) => isWirdDone(a.key)).length;
   const awradDone = AWRAD_DEFS.filter((a) => isWirdDone(a.key)).length;
-  const cursorsDone = CURSOR_ORDER.filter((k) => readingDoneOn(readingLog, k, today)).length;
+  const cursorsDone = CURSOR_ORDER.filter((k) => readingDoneOn(readingLog, k, today, readingsSetup)).length;
   const ibDone = quranDone + awradDone + cursorsDone; // out of DAILY_ITEMS
 
   const setCount = (k: CursorKey, n: number, remaining: number) => setCounts((c) => ({ ...c, [k]: Math.max(0, Math.min(remaining, n)) }));
@@ -167,11 +166,11 @@ export function IbadahScreen() {
 
         <View style={styles.cards}>
           {CURSOR_ORDER.map((key) => {
-            const def = CURSOR_DEFS[key];
+            const def = defOf(key, readingsSetup);
             const pos = positionOn(key, ibadahCursors, readingLog, today);
             const total = segTotal(key, pos);
             const pct = Math.min(100, Math.round((pos.page / total) * 100));
-            const logged = readingDoneOn(readingLog, key, today);
+            const logged = readingDoneOn(readingLog, key, today, readingsSetup);
             const remaining = total - pos.page;
             const count = Math.min(remaining, counts[key] ?? 0);
             const pace = paceOf(def);
@@ -268,7 +267,7 @@ export function IbadahScreen() {
                     <Pressable
                       onPress={() => {
                         const mpp = minutesPerPage(focusSessions, `ib_${key}`);
-                        const left = Math.max(0, dailyTarget(key) - readOn(readingLog, key, today));
+                        const left = Math.max(0, dailyTarget(key, readingsSetup) - readOn(readingLog, key, today));
                         startFocus(`ib_${key}`, mpp && left ? Math.round(mpp * left) : null);
                       }}
                       style={[styles.startBtn, { flexDirection: row(isRTL) }]}
