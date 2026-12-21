@@ -1,9 +1,10 @@
-import { scaleFont, NATIVE_FONT_SCALE } from './fontScale';
+import { scaleFont, NATIVE_FONT_SCALE, WEB_FONT_SCALE } from './fontScale';
 
 describe('scaleFont', () => {
-  it('leaves web sizes untouched (design surface stays pixel-matched)', () => {
-    expect(scaleFont(16, true)).toBe(16);
-    expect(scaleFont(14.5, true)).toBe(14.5);
+  it('scales web sizes up 15% (2026-12-21) and snaps to the nearest 0.5', () => {
+    expect(WEB_FONT_SCALE).toBeGreaterThan(1);
+    expect(scaleFont(16, true)).toBe(18.5); // 18.4 -> 18.5
+    expect(scaleFont(11, true)).toBe(12.5); // 12.65 -> 12.5
   });
 
   it('scales native sizes up and snaps to the nearest 0.5', () => {
