@@ -4,6 +4,8 @@
  * opens the shared Task detail (rename, schedule, mark done, delete). The current "start
  * here" step is highlighted and carries a "Do today". A scheduled step shows its day +
  * window inline. Delete (whole project) sits at the very bottom behind a confirm dialog.
+ * A goal with no steps yet (a voice-captured shell) offers "Break it down": the project
+ * interview on its title, whose plan then replaces the shell.
  */
 
 import React, { useState } from 'react';
@@ -27,10 +29,12 @@ export function ProjectDetailScreen({
   projectId,
   onClose,
   onOpenTask,
+  onBreakDown,
 }: {
   projectId: string;
   onClose: () => void;
   onOpenTask: (id: string) => void;
+  onBreakDown: (id: string, title: string) => void;
 }) {
   const { strings, isRTL, lang } = useI18n();
   const {
@@ -101,6 +105,12 @@ export function ProjectDetailScreen({
           <Text style={[styles.kicker, { textAlign: textStart(isRTL) }]}>{kicker}</Text>
           <Text style={[styles.title, { textAlign: textStart(isRTL), writingDirection: writingDirection(isRTL) }]}>{project?.title ?? ''}</Text>
         </View>
+
+        {project && milestones.length === 0 && prog.total === 0 ? (
+          <Pressable onPress={() => onBreakDown(project.id, project.title)} style={styles.breakDown} accessibilityRole="button">
+            <Text style={styles.breakDownText}>{strings.breakItDown}</Text>
+          </Pressable>
+        ) : null}
 
         {milestones.map((m, phaseIndex) => {
           const isCollapsed = collapsed.has(m.id);
@@ -221,6 +231,8 @@ const styles = StyleSheet.create({
   startHereTag: { fontSize: fs(9), fontFamily: ff('700'), color: colors.white, backgroundColor: colors.green, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, letterSpacing: 0.4, overflow: 'hidden' },
   doToday: { borderWidth: 1, borderColor: colors.green, borderRadius: radius.inner, paddingHorizontal: 11, paddingVertical: 6 },
   doTodayText: { fontSize: fs(11.5), fontFamily: ff('700'), color: colors.green },
+  breakDown: { backgroundColor: colors.green, borderRadius: radius.inner, paddingVertical: 14, alignItems: 'center', justifyContent: 'center' },
+  breakDownText: { fontSize: fs(14), fontFamily: ff('700'), color: colors.white },
   deleteButton: { borderWidth: 1, borderColor: colors.rust, borderRadius: radius.inner, paddingVertical: 14, alignItems: 'center', justifyContent: 'center' },
   deleteButtonText: { fontSize: fs(14), fontFamily: ff('700'), color: colors.rust },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 },

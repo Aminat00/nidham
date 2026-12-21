@@ -1,4 +1,5 @@
-import { mergeDayState, parseDayState, type DayState } from './dayState';
+import { mergeDayState, mergeSessions, parseDayState, type DayState } from './dayState';
+import type { FocusSession } from '../types/focus';
 
 const empty: DayState = { completions: [], ibadahCursors: {}, readingLog: [] };
 
@@ -102,5 +103,39 @@ describe('parseDayState', () => {
       ibadahCursors: { khatm: { seg: 0, page: 5 } },
       readingLog: [{ date: '2026-11-15', key: 'khatm', from: 0, to: 5 }],
     });
+  });
+});
+
+describe('timer sessions in the cloud (time log)', () => {
+  const s = (id: string, startedAt: string, stoppedAt: string | null): FocusSession =>
+    ({ id, itemId: 'rh_lg', startedAt, stoppedAt, pausedMs: 0, interruptions: 0, window: 'morning', day: startedAt.slice(0, 10) }) as unknown as FocusSession;
+  it('keeps both devices sessions, a stopped copy over a running one, newest first', () => {
+    const local = [s('a', '2026-12-21T06:00:00Z', null), s('b', '2026-12-20T06:00:00Z', '2026-12-20T08:00:00Z')];
+    const remote = [s('a', '2026-12-21T06:00:00Z', '2026-12-21T07:00:00Z'), s('c', '2026-12-21T10:00:00Z', '2026-12-21T11:00:00Z')];
+    expect(mergeSessions(local, remote)!.map((x) => [x.id, !!x.stoppedAt])).toEqual([['c', true], ['a', true], ['b', true]]);
+    expect(mergeSessions(undefined, remote)).toBe(remote);
+  });
+  it('reads sessions back from a cloud row and drops junk', () => {
+    const st = parseDayState({ focusSessions: [s('a', '2026-12-21T06:00:00Z', null), { nope: 1 }] });
+    expect(st.focusSessions).toHaveLength(1);
+    expect(parseDayState({}).focusSessions).toBeUndefined();
+  });
+});
+
+describe('Risale position merge with a personal book order (bug 2026-12-21)', () => {
+  const base: DayState = { completions: [], ibadahCursors: {}, readingLog: [] };
+  const setup = { off: [], perDay: {}, risaleOrder: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 7, 13, 14], updatedAt: 'x' };
+  it("a new device's starting spot never beats a real saved spot", () => {
+    const fresh = { ...base, ibadahCursors: { risale: { seg: 3, page: 0 } } }; // SEED: İşârât, p. 0
+    const cloud = { ...base, ibadahCursors: { risale: { seg: 0, page: 238 } }, readingsSetup: setup };
+    expect(mergeDayState(fresh, cloud).ibadahCursors.risale).toEqual({ seg: 0, page: 238 });
+    expect(mergeDayState(cloud, fresh).ibadahCursors.risale).toEqual({ seg: 0, page: 238 });
+  });
+  it('compares books by their place in the order, not by id', () => {
+    const a = { ...base, ibadahCursors: { risale: { seg: 0, page: 250 } }, readingsSetup: setup }; // Kastamonu, 1st
+    const b = { ...base, ibadahCursors: { risale: { seg: 2, page: 10 } } }; // Barla, 3rd
+    const c = { ...base, ibadahCursors: { risale: { seg: 7, page: 10 } } }; // İman ve Küfür, 13th
+    expect(mergeDayState(a, b).ibadahCursors.risale).toEqual({ seg: 2, page: 10 });
+    expect(mergeDayState(a, c).ibadahCursors.risale).toEqual({ seg: 7, page: 10 });
   });
 });

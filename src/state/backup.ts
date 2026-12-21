@@ -28,7 +28,7 @@ export function parseBackup(raw: unknown): PersistedState {
   if (!isObj(s) || !isObj(s.overrides) || !Array.isArray(s.captures) || !Array.isArray(s.feedIds)) {
     throw new Error('Backup is missing its items');
   }
-  for (const k of ['deletedIds', 'completions', 'readingLog', 'focusSessions'] as const) {
+  for (const k of ['deletedIds', 'completions', 'readingLog', 'focusSessions', 'rhythms'] as const) {
     if (s[k] !== undefined && !Array.isArray(s[k])) throw new Error(`Backup field ${k} is not a list`);
   }
   if (s.ibadahCursors !== undefined && !isObj(s.ibadahCursors)) throw new Error('Backup reading positions are not an object');

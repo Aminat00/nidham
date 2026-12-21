@@ -148,6 +148,9 @@ export interface FocusSession {
    */
   pausedMs: number;
 
+  /** One line on what was worked on, typed at stop ("PR review #123"). For the time log. */
+  note?: string | null;
+
   /**
    * Number of pause/resume cycles in this session.
    *

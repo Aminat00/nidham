@@ -21,6 +21,7 @@ import { flattenProjectPlan } from './flattenProject';
 import { runAgent } from '../agent/runAgent';
 import type { ProjectPlan } from '../agent/projectContract';
 import { currentStep, projectProgress, milestonesOf, stepsOf, type ProjectProgress } from '../data/projects';
+import { openIdeas, ideaAsTask, ideaAsGoal } from '../data/ideas';
 import { PRAYER_TIMES } from '../data/demo';
 import { useClock } from './clock';
 import { addDays, dayDiff } from '../utils/dates';
@@ -29,7 +30,7 @@ import { usePrayerTimes } from '../data/PrayerTimesContext';
 import { useAuth } from './auth';
 import { fetchAll, saveAll, deleteAll, deleteItems } from '../data/itemsRepo';
 import { backupIfDue } from '../data/backupsRepo';
-import { startSession, stopSession, runningSession } from './focusLog';
+import { cleanNote, startSession, stopSession, runningSession } from './focusLog';
 import type { FocusSession } from '../types/focus';
 import { addMinutes, windowBaseTime, suggestCurrentWindow, scheduledFields, captureTaskToItem, isLoadBearing, pushedToTomorrow, isOnDay, type Times } from './schedule';
 import type { CaptureTask } from '../agent/captureContract';
@@ -37,6 +38,8 @@ import { dailyTarget, readOn } from '../data/wird';
 import { RISALE_BOOKS, SEED_CURSORS, advanceBy, clipTodayAt, fromOldRisaleOrder, positionOn, todayPortion, type CursorKey, type CursorPos, type AwradKey, type ReadingEntry } from '../data/ibadah';
 import { mergeDayState } from '../data/dayState';
 import { fetchDayState, saveDayState, deleteDayState } from '../data/dayStateRepo';
+import { rhythmKey, rhythmsOn, seedRhythms, type DueRhythm, type Rhythm } from '../data/rhythms';
+import { DEFAULT_SETUP, risaleOrderOf, type ReadingsSetup } from '../data/readingsSetup';
 
 /** Minimum "Nidham is scheduling…" duration — keeps the moment calm, never jumpy. */
 const MIN_THINKING_MS = 1500;
@@ -79,6 +82,11 @@ interface StoreValue {
   /* ---- Tasks backlog + Project agent ---- */
   /** All projects (category 'project'), newest-created not guaranteed — UI can sort. */
   projects: Item[];
+  /** Open ideas (category 'idea'), newest first — the Goals tab's Ideas list. */
+  ideas: Item[];
+  /** Turn an idea into a backlog task / a goal (project shell). Same id. */
+  ideaToTask: (id: string) => void;
+  ideaToGoal: (id: string) => void;
   /** Unscheduled loose tasks grouped by life area, in a stable area order. */
   backlogByArea: Array<{ area: Area; items: Item[] }>;
   /** Scheduled loose tasks grouped by time horizon (overdue → later). */
@@ -143,9 +151,24 @@ interface StoreValue {
   /** Stop the running session and log the pages read in it. */
   stopReading: (pages: number) => void;
   /** Stop the running session of a tick or a task; `done` ticks it / marks the task done. */
-  stopFocus: (done: boolean) => void;
+  stopFocus: (done: boolean, note?: string) => void;
   /** Throw away the running session (started by mistake). */
   discardReading: () => void;
+
+  /* ---- Rhythms (repeating chores and care) ---- */
+  /** Her rhythms, in her order (removed ones left out). */
+  rhythms: Rhythm[];
+  /** Rhythms that belong on Today: due, overdue, or done today. */
+  rhythmsToday: DueRhythm[];
+  /** Add (no id) or edit a rhythm. */
+  saveRhythm: (r: Pick<Rhythm, 'title' | 'area' | 'window' | 'rule' | 'note'> & { id?: string }) => void;
+  deleteRhythm: (id: string) => void;
+  /** Tick or untick a rhythm for today (the day it was actually done). */
+  toggleRhythm: (id: string) => void;
+
+  /* ---- Readings setup (per person) ---- */
+  readingsSetup: ReadingsSetup;
+  setReadingsSetup: (s: Omit<ReadingsSetup, 'updatedAt'>) => void;
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -177,6 +200,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [ibadahCursors, setIbadahCursors] = useState<Record<CursorKey, CursorPos>>(SEED_CURSORS);
   const [readingLog, setReadingLog] = useState<ReadingEntry[]>([]);
   const [focusSessions, setFocusSessions] = useState<FocusSession[]>([]);
+  // Her rhythms, removals included (so a removal reaches her other devices).
+  const [allRhythms, setAllRhythms] = useState<Rhythm[]>([]);
+  const [readingsSetup, setSetupState] = useState<ReadingsSetup>(DEFAULT_SETUP);
 
   const phaseRef = useRef<Phase>('idle');
   phaseRef.current = phase;
@@ -202,6 +228,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   readingLogRef.current = readingLog;
   const focusSessionsRef = useRef(focusSessions);
   focusSessionsRef.current = focusSessions;
+  const rhythmsRef = useRef(allRhythms);
+  rhythmsRef.current = allRhythms;
+  const setupRef = useRef(readingsSetup);
+  setupRef.current = readingsSetup;
   const timesRef = useRef<Times>(PRAYER_TIMES);
   timesRef.current = live?.times ?? PRAYER_TIMES;
 
@@ -250,6 +280,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       } else {
         setFeedIds(capturedIds);
       }
+      // Her seed list, once per device; the cloud merge below keeps any edits she made elsewhere.
+      setAllRhythms(persisted?.rhythms ?? seedRhythms(today));
+      if (persisted?.readingsSetup) setSetupState(persisted.readingsSetup);
       setItemsById(byId);
       hydratedRef.current = true;
       setHydrated(true);
@@ -309,13 +342,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         console.warn('[store] ticks and readings are NOT backed up this session:', ds.message);
         return;
       }
-      const local = { completions: [...completionsRef.current], ibadahCursors: ibadahCursorsRef.current, readingLog: readingLogRef.current };
+      const local = { completions: [...completionsRef.current], ibadahCursors: ibadahCursorsRef.current, readingLog: readingLogRef.current, rhythms: rhythmsRef.current, readingsSetup: setupRef.current, focusSessions: focusSessionsRef.current };
       if (ds.state) {
         const merged = mergeDayState(local, ds.state);
         const done = new Set(merged.completions);
         setCompletions(done);
         setIbadahCursors({ ...SEED_CURSORS, ...merged.ibadahCursors });
         setReadingLog(merged.readingLog);
+        if (merged.rhythms) setAllRhythms(merged.rhythms);
+        if (merged.readingsSetup) setSetupState(merged.readingsSetup);
+        if (merged.focusSessions) setFocusSessions(merged.focusSessions);
         // Today's prayers and tesbihat ticked on another device show as done here too.
         setItemsById((prev) => {
           const next = { ...prev };
@@ -376,16 +412,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (SEED_IDS.has(it.id)) overrides[it.id] = { status: it.status, day: it.day };
       else captures.push(it);
     }
-    saveState({ overrides, captures, feedIds, deletedIds: [...deletedIds], completions: [...completions], ibadahCursors, readingLog, focusSessions }, userId);
+    saveState({ overrides, captures, feedIds, deletedIds: [...deletedIds], completions: [...completions], ibadahCursors, readingLog, focusSessions, rhythms: allRhythms, readingsSetup }, userId);
 
     if (userId && cloudPulledRef.current === userId) {
       if (cloudSaveTimer.current) clearTimeout(cloudSaveTimer.current);
       cloudSaveTimer.current = setTimeout(() => {
         saveAll(userId, Object.values(itemsById).filter(isSynced), feedIds);
-        if (dayStateReadyRef.current === userId) saveDayState(userId, { completions: [...completions], ibadahCursors, readingLog });
+        if (dayStateReadyRef.current === userId) saveDayState(userId, { completions: [...completions], ibadahCursors, readingLog, rhythms: allRhythms, readingsSetup, focusSessions });
       }, 600);
     }
-  }, [itemsById, feedIds, deletedIds, completions, ibadahCursors, readingLog, focusSessions, userId]);
+  }, [itemsById, feedIds, deletedIds, completions, ibadahCursors, readingLog, focusSessions, allRhythms, readingsSetup, userId]);
 
   const upsertItems = useCallback((incoming: Item[]) => {
     setItemsById((prev) => {
@@ -467,7 +503,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const pos = positionOn(key, ibadahCursorsRef.current, readingLogRef.current, today);
     if (!pos) return;
     // Risale runs on into the next book; each book read today gets its own entry.
-    const { pos: next, spans } = advanceBy(key, pos, pagesRead);
+    const { pos: next, spans } = advanceBy(key, pos, pagesRead, risaleOrderOf(setupRef.current));
     if (!spans.length) return; // already at the end
     setReadingLog((log) => {
       let out = log;
@@ -507,22 +543,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const key = running.itemId.replace(/^ib_/, '') as CursorKey;
     const pos = positionOn(key, ibadahCursorsRef.current, readingLogRef.current, today);
     // Pages actually moved (the corpus can end before the number typed).
-    const read = pos ? advanceBy(key, pos, pages).spans.reduce((n, sp) => n + sp.to - sp.from, 0) : 0;
-    const outcome = readOn(readingLogRef.current, key, today) + read >= dailyTarget(key) ? 'completed' : 'abandoned';
+    const read = pos ? advanceBy(key, pos, pages, risaleOrderOf(setupRef.current)).spans.reduce((n, sp) => n + sp.to - sp.from, 0) : 0;
+    const outcome = readOn(readingLogRef.current, key, today) + read >= dailyTarget(key, setupRef.current) ? 'completed' : 'abandoned';
     if (read > 0) logReading(key, read);
     setFocusSessions((list) => list.map((s) => (s.id === running.id ? stopSession(s, nowISO(), read, outcome) : s)));
   }, [today, nowISO, logReading]);
 
   const discardReading = useCallback(() => setFocusSessions((list) => list.filter((s) => s.stoppedAt)), []);
 
-  const stopFocus = useCallback((done: boolean) => {
+  const stopFocus = useCallback((done: boolean, note?: string) => {
     const running = runningSession(focusSessionsRef.current);
     if (!running) return;
-    setFocusSessions((list) => list.map((s) => (s.id === running.id ? stopSession(s, nowISO(), null, done ? 'completed' : 'abandoned') : s)));
+    const n = cleanNote(note);
+    setFocusSessions((list) => list.map((s) => (s.id === running.id ? { ...stopSession(s, nowISO(), null, done ? 'completed' : 'abandoned'), ...(n ? { note: n } : {}) } : s)));
     if (!done) return;
     const id = running.itemId;
     if (id.startsWith('ib_')) {
       setCompletions((c) => { const n = new Set(c); n.add(`${id}|${today}`); return n; });
+    } else if (id.startsWith('rh_')) {
+      setCompletions((c) => { const n = new Set(c); n.add(rhythmKey(id.slice(3), today)); return n; });
     } else if (itemsRef.current[id] && itemsRef.current[id].status !== 'done') {
       toggleDone(id);
     }
@@ -542,6 +581,34 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     let d = today;
     while (completionsRef.current.has(`ib_${key}|${d}`)) { n++; d = addDays(d, -1); }
     return n;
+  }, [today]);
+
+  /* ---- Rhythms ---- */
+  const rhythms = useMemo(() => allRhythms.filter((r) => !r.deleted), [allRhythms]);
+  const rhythmsToday = useMemo(() => rhythmsOn(allRhythms, completions, today), [allRhythms, completions, today]);
+
+  const saveRhythm = useCallback((input: Pick<Rhythm, 'title' | 'area' | 'window' | 'rule' | 'note'> & { id?: string }) => {
+    const title = input.title.trim();
+    if (!title) return;
+    const fields = { title, area: input.area, window: input.window, rule: input.rule, note: input.note?.trim() || undefined, updatedAt: new Date().toISOString() }; // UTC, so two devices compare as text
+    setAllRhythms((list) =>
+      input.id && list.some((r) => r.id === input.id)
+        ? list.map((r) => (r.id === input.id ? { ...r, ...fields } : r))
+        : [...list, { id: 'r' + Date.now().toString(36), since: today, ...fields }],
+    );
+  }, [today]);
+
+  const setReadingsSetup = useCallback((next: Omit<ReadingsSetup, 'updatedAt'>) => {
+    setSetupState({ ...next, updatedAt: new Date().toISOString() });
+  }, []);
+
+  const deleteRhythm = useCallback((id: string) => {
+    setAllRhythms((list) => list.map((r) => (r.id === id ? { ...r, deleted: true, updatedAt: new Date().toISOString() } : r)));
+  }, []);
+
+  const toggleRhythm = useCallback((id: string) => {
+    const k = rhythmKey(id, today);
+    setCompletions((c) => { const n = new Set(c); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   }, [today]);
 
   const pushToTomorrow = useCallback((id: string) => {
@@ -595,6 +662,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     () => Object.values(itemsById).filter((i) => i.category === 'project'),
     [itemsById],
   );
+
+  const ideas = useMemo(() => openIdeas(Object.values(itemsById)), [itemsById]);
+
+  const convertIdea = useCallback((id: string, to: (i: Item) => Item) => {
+    setItemsById((prev) => (prev[id]?.category === 'idea' ? { ...prev, [id]: to(prev[id]) } : prev));
+  }, []);
+  const ideaToTask = useCallback((id: string) => convertIdea(id, ideaAsTask), [convertIdea]);
+  const ideaToGoal = useCallback((id: string) => convertIdea(id, ideaAsGoal), [convertIdea]);
 
   // Unscheduled loose tasks/errands, grouped by area in a fixed display order.
   const backlogByArea = useMemo(() => {
@@ -765,6 +840,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setFeedIds(capturedIds);
     setDeletedIds(new Set());
     setCompletions(new Set());
+    setAllRhythms(seedRhythms(today));
     setSummary(null);
     setPhase('idle');
     setLastPushedId(null);
@@ -795,6 +871,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       undoLastPush,
       canUndoPush: lastPushedId !== null,
       projects,
+      ideas,
+      ideaToTask,
+      ideaToGoal,
       backlogByArea,
       datedTasksByHorizon,
       currentStepOf,
@@ -828,6 +907,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       stopReading,
       stopFocus,
       discardReading,
+      rhythms,
+      rhythmsToday,
+      saveRhythm,
+      deleteRhythm,
+      toggleRhythm,
+      readingsSetup,
+      setReadingsSetup,
     }),
     [
       phase,
@@ -842,6 +928,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       undoLastPush,
       lastPushedId,
       projects,
+      ideas,
+      ideaToTask,
+      ideaToGoal,
       backlogByArea,
       datedTasksByHorizon,
       currentStepOf,
@@ -876,6 +965,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       stopReading,
       stopFocus,
       discardReading,
+      rhythms,
+      rhythmsToday,
+      saveRhythm,
+      deleteRhythm,
+      toggleRhythm,
+      readingsSetup,
+      setReadingsSetup,
     ],
   );
 

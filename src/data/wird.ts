@@ -4,7 +4,8 @@
  * (map: docs/reference/hizbul-hakaik-pages.md) or the 604-page Medina mushaf.
  */
 
-import { CURSOR_DEFS, type CursorKey, type ReadingEntry } from './ibadah';
+import type { CursorKey, ReadingEntry } from './ibadah';
+import { defOf, type ReadingsSetup } from './readingsSetup';
 
 /** An inclusive page range. */
 export type Pages = [number, number];
@@ -59,8 +60,8 @@ export const pagesText = (ranges: Pages[]): string => ranges.map(([a, b]) => (a 
 export const tickedOn = (ticks: ReadonlySet<string>, key: string, date: string): boolean => ticks.has(`ib_${key}|${date}`);
 
 /** The day's target: pages for a steady reading, the whole thing (100 parts) for a daily one. */
-export function dailyTarget(key: CursorKey): number {
-  const def = CURSOR_DEFS[key];
+export function dailyTarget(key: CursorKey, setup?: ReadingsSetup): number {
+  const def = defOf(key, setup);
   return def.cadence.kind === 'steady' ? def.cadence.perDay : def.cadence.kind === 'daily' ? def.total : 0;
 }
 
@@ -69,7 +70,7 @@ export const readOn = (log: ReadingEntry[], key: CursorKey, date: string): numbe
   log.reduce((n, e) => n + (e.date === date && e.key === key ? e.to - e.from : 0), 0);
 
 /** A reading is done on a date once that date's portion is read. */
-export const readingDoneOn = (log: ReadingEntry[], key: CursorKey, date: string): boolean => {
-  const target = dailyTarget(key);
+export const readingDoneOn = (log: ReadingEntry[], key: CursorKey, date: string, setup?: ReadingsSetup): boolean => {
+  const target = dailyTarget(key, setup);
   return target > 0 && readOn(log, key, date) >= target;
 };

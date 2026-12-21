@@ -21,6 +21,7 @@ import { digits } from '../i18n/strings';
 import { ib, ibt } from '../i18n/ibadahStrings';
 import { BINARY_DEFS, CURSOR_DEFS, positionOn, todayPortion, type CursorKey } from '../data/ibadah';
 import { dailyTarget, readOn } from '../data/wird';
+import { risaleOrderOf } from '../data/readingsSetup';
 import { runningSession } from '../state/focusLog';
 import type { FocusSession } from '../types/focus';
 import { RisaleToday } from './RisaleToday';
@@ -51,10 +52,11 @@ const toInt = (t: string) => parseInt(t.replace(/[^0-9]/g, '') || '0', 10);
 function GenericFocus({ session }: { session: FocusSession }) {
   const { lang, isRTL } = useI18n();
   const { today } = useClock();
-  const { getItem, ibadahCursors, readingLog, stopReading, stopFocus, discardReading } = useStore();
+  const { getItem, ibadahCursors, readingLog, stopReading, stopFocus, discardReading, readingsSetup, rhythms } = useStore();
   const [, setTick] = useState(0);
   const [stopping, setStopping] = useState(false);
   const [countText, setCountText] = useState('');
+  const [noteText, setNoteText] = useState('');
 
   // Re-render each second so the clock moves; the time itself is always computed from startedAt.
   useEffect(() => {
@@ -66,17 +68,19 @@ function GenericFocus({ session }: { session: FocusSession }) {
   const cursorKey = key && key in CURSOR_DEFS ? (key as CursorKey) : null;
   const tick = key ? BINARY_DEFS.find((d) => d.key === key) : undefined;
   const task = key ? undefined : getItem(session.itemId);
+  // A work block or chore from Rhythms, timed from its row on Today.
+  const rhythm = session.itemId.startsWith('rh_') ? rhythms.find((r) => `rh_${r.id}` === session.itemId) : undefined;
   const ar = cursorKey ? CURSOR_DEFS[cursorKey].ar : tick?.ar;
-  const title = key ? ib(lang, key) : task?.title ?? '';
+  const title = key ? ib(lang, key) : rhythm?.title ?? task?.title ?? '';
   const parts = cursorKey ? CURSOR_DEFS[cursorKey].unit === 'part' : false;
 
   let detail = '';
   if (cursorKey) {
     const read = readOn(readingLog, cursorKey, today);
-    const target = dailyTarget(cursorKey);
+    const target = dailyTarget(cursorKey, readingsSetup);
     if (parts) detail = `${digits(read, lang)} / ${digits(target, lang)}`;
     else {
-      const p = todayPortion(readingLog, positionOn(cursorKey, ibadahCursors, readingLog, today), today, target, cursorKey);
+      const p = todayPortion(readingLog, positionOn(cursorKey, ibadahCursors, readingLog, today), today, target, cursorKey, risaleOrderOf(readingsSetup));
       detail = `${ibt(lang, 'todayPages', { a: digits(p.start.page, lang), b: digits(p.end.page, lang) })} · ${digits(read, lang)}/${digits(target, lang)}`;
     }
   } else if (tick) detail = whereText(tick, today, lang);
@@ -108,24 +112,27 @@ function GenericFocus({ session }: { session: FocusSession }) {
               </View>
             </>
           ) : (
+            <>
+            <TextInput value={noteText} onChangeText={setNoteText} placeholder={ib(lang, 'whatWorkedOn')} placeholderTextColor={colors.muted} style={styles.noteInput} autoFocus maxLength={200} />
             <View style={[styles.actions, { flexDirection: row(isRTL) }]}>
-              <Pressable onPress={() => stopFocus(true)} style={[styles.btn, styles.btnPrimary, styles.btnWide]} accessibilityRole="button">
+              <Pressable onPress={() => stopFocus(true, noteText)} style={[styles.btn, styles.btnPrimary, styles.btnWide]} accessibilityRole="button">
                 <Text style={styles.btnPrimaryText}>{ib(lang, 'doneBtn')}</Text>
               </Pressable>
-              <Pressable onPress={() => stopFocus(false)} style={[styles.btn, styles.btnQuiet]} accessibilityRole="button">
+              <Pressable onPress={() => stopFocus(false, noteText)} style={[styles.btn, styles.btnQuiet]} accessibilityRole="button">
                 <Text style={styles.btnQuietText}>{ib(lang, 'notFinished')}</Text>
               </Pressable>
               <Pressable onPress={() => setStopping(false)} style={[styles.btn, styles.btnQuiet]} accessibilityRole="button">
                 <Text style={styles.btnQuietText}>{ib(lang, 'back')}</Text>
               </Pressable>
             </View>
+            </>
           )}
         </View>
       ) : (
         <View style={styles.run}>
           <Text style={styles.clock}>{digits(clockSince(session.startedAt), lang)}</Text>
           <View style={[styles.actions, { flexDirection: row(isRTL) }]}>
-            <Pressable onPress={() => { setCountText(''); setStopping(true); }} style={[styles.btn, styles.btnPrimary, styles.btnWide]} accessibilityRole="button">
+            <Pressable onPress={() => { setCountText(''); setNoteText(''); setStopping(true); }} style={[styles.btn, styles.btnPrimary, styles.btnWide]} accessibilityRole="button">
               <Text style={styles.btnPrimaryText}>{ib(lang, 'stop')}</Text>
             </Pressable>
             <Pressable onPress={discardReading} style={[styles.btn, styles.btnQuiet]} accessibilityRole="button">
@@ -148,6 +155,7 @@ const styles = StyleSheet.create({
   detail: { fontSize: fs(12.5), fontFamily: ff('600'), color: colors.muted, textAlign: 'center' },
   run: { alignItems: 'center', gap: 22, paddingTop: 18, alignSelf: 'stretch' },
   clock: { fontSize: fs(58), fontFamily: ff('700'), color: colors.ink, letterSpacing: -1, fontVariant: ['tabular-nums'] },
+  noteInput: { alignSelf: 'stretch', minHeight: 44, borderWidth: 1, borderColor: colors.border, borderRadius: 11, paddingHorizontal: 12, fontFamily: ff('500'), fontSize: fs(14), color: colors.ink, backgroundColor: '#F7F4ED' },
   panel: { gap: 12, paddingTop: 18, alignItems: 'center' },
   actions: { alignItems: 'center', justifyContent: 'center', gap: 9, flexWrap: 'wrap' },
   label: { fontSize: fs(12), fontFamily: ff('600'), color: colors.muted },

@@ -1,56 +1,64 @@
-import { advanceBy, todayPortion, clipTodayAt, fromOldRisaleOrder, RISALE_BOOKS, RISALE_TOTAL, SEED_CURSORS, type ReadingEntry } from './ibadah';
+import { advanceBy, todayPortion, clipTodayAt, fromOldRisaleOrder, isRisaleOrder, risaleReadSoFar, DEFAULT_RISALE_ORDER, RISALE_BOOKS, RISALE_TOTAL, SEED_CURSORS, type ReadingEntry } from './ibadah';
 
-// Each book's last numbered page in the risaleoku.com reader, read 2026-12-09 (see
-// docs/reference/risale-page-counts.md). A position is a page inside a book, so a wrong count makes
-// "today p. X to p. Y" roll into the next book at the wrong page. Do not change a number without
-// re-reading the reader.
+// Her page counts and reading order, 2026-12-21. A position is a page inside a book, so a wrong
+// count makes "today p. X to p. Y" roll into the next book at the wrong page.
 describe('RISALE_BOOKS page counts', () => {
   const PINNED: [string, number][] = [
-    ['Kastamonu Lâhikası', 254],
-    ['Sözler', 862],
-    ['Barla Lâhikası', 397],
-    ['İşârât-ül İ‘câz', 324],
-    ['Mektûbât', 575],
-    ['Emirdağ Lâhikası 1', 302],
-    ['Lem‘alar', 498],
-    ['İman ve Küfür Muvazeneleri', 208],
-    ['Şuâlar', 653],
-    ['Emirdağ Lâhikası 2', 257],
-    ['Tarihçe-i Hayât', 719],
-    ['Sikke-i Tasdîk-i Gaybî', 269],
-    ['Muhâkemât', 143],
+    ['İşârât-ül İ‘câz', 231],
+    ['Sözler', 792],
+    ['Barla Lâhikası', 384],
+    ['Mektûbât', 524],
+    ['Kastamonu Lâhikası', 268],
+    ['Lem‘alar', 450],
+    ['Mesnevî-i Nûriye', 272],
+    ['Emirdağ Lâhikası 1', 288],
+    ['İman ve Küfür Muvazeneleri', 268],
+    ['Emirdağ Lâhikası 2', 247],
+    ['Âsâ-yı Mûsâ', 256],
+    ['Tarihçe-i Hayât', 741],
+    ['Şuâlar', 764],
+    ['Sikke-i Tasdîk-i Gaybî', 271],
+    ['Muhâkemât', 172],
   ];
 
-  it('keeps the plan order and the page count of every book', () => {
-    expect(RISALE_BOOKS.map((b) => [b.name, b.pages])).toEqual(PINNED);
+  it('reads in her order with her page count for every book', () => {
+    expect(DEFAULT_RISALE_ORDER.map((i) => [RISALE_BOOKS[i].name, RISALE_BOOKS[i].pages])).toEqual(PINNED);
+    expect(isRisaleOrder(DEFAULT_RISALE_ORDER)).toBe(true);
   });
 
-  it('adds up to 5,461 pages', () => {
-    expect(RISALE_TOTAL).toBe(5461);
+  it('adds up to 5,928 pages', () => {
+    expect(RISALE_TOTAL).toBe(5928);
+  });
+
+  it('keeps book ids 0–12 where saved positions expect them', () => {
+    expect(RISALE_BOOKS[0].name).toBe('Kastamonu Lâhikası');
+    expect(RISALE_BOOKS[12].name).toBe('Muhâkemât');
   });
 });
 
-// Book 0 = Kastamonu Lâhikası (254 pp), book 1 = Sözler, book 12 = Muhâkemât (143 pp, the last).
+// Book 0 = Kastamonu Lâhikası (268 pp), followed in her order by book 6 = Lem‘alar; Muhâkemât (12) is last.
 describe('advanceBy', () => {
   it('stays inside a book', () => {
-    expect(RISALE_BOOKS[0].pages).toBe(254);
-    expect(RISALE_BOOKS[12].name).toBe('Muhâkemât');
     expect(advanceBy('risale', { seg: 0, page: 200 }, 50)).toEqual({ pos: { seg: 0, page: 250 }, spans: [{ book: 0, from: 200, to: 250 }] });
   });
 
-  it('crosses into the next book', () => {
-    expect(advanceBy('risale', { seg: 0, page: 240 }, 50)).toEqual({
-      pos: { seg: 1, page: 36 },
-      spans: [{ book: 0, from: 240, to: 254 }, { book: 1, from: 0, to: 36 }],
+  it('crosses into the next book of the order', () => {
+    expect(advanceBy('risale', { seg: 0, page: 238 }, 50)).toEqual({
+      pos: { seg: 6, page: 20 },
+      spans: [{ book: 0, from: 238, to: 268 }, { book: 6, from: 0, to: 20 }],
     });
   });
 
+  it('follows a person’s own order', () => {
+    expect(advanceBy('risale', { seg: 0, page: 258 }, 20, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]).pos).toEqual({ seg: 1, page: 10 });
+  });
+
   it('lands on the start of the next book when a book ends exactly', () => {
-    expect(advanceBy('risale', { seg: 0, page: 204 }, 50)).toEqual({ pos: { seg: 1, page: 0 }, spans: [{ book: 0, from: 204, to: 254 }] });
+    expect(advanceBy('risale', { seg: 0, page: 218 }, 50)).toEqual({ pos: { seg: 6, page: 0 }, spans: [{ book: 0, from: 218, to: 268 }] });
   });
 
   it('stops at the end of the last book', () => {
-    expect(advanceBy('risale', { seg: 12, page: 100 }, 50)).toEqual({ pos: { seg: 12, page: 143 }, spans: [{ book: 12, from: 100, to: 143 }] });
+    expect(advanceBy('risale', { seg: 12, page: 150 }, 50)).toEqual({ pos: { seg: 12, page: 172 }, spans: [{ book: 12, from: 150, to: 172 }] });
   });
 
   it('reads nothing for zero or negative pages', () => {
@@ -64,6 +72,14 @@ describe('advanceBy', () => {
 
   it('starts the next round of a cycle reading', () => {
     expect(advanceBy('hizb', { seg: 0, page: 170 }, 10)).toEqual({ pos: { seg: 0, page: 0 }, spans: [{ from: 170, to: 173 }] });
+  });
+});
+
+describe('risaleReadSoFar', () => {
+  it('counts every book before the current one in the order, plus the page', () => {
+    // İşârât 231 + Sözler 792 + Barla 384 + Mektûbât 524 before Kastamonu
+    expect(risaleReadSoFar({ seg: 0, page: 238 })).toBe(231 + 792 + 384 + 524 + 238);
+    expect(risaleReadSoFar({ seg: 3, page: 0 })).toBe(0);
   });
 });
 
@@ -81,10 +97,10 @@ describe('todayPortion', () => {
 
   it('counts a day that crossed into the next book', () => {
     const log: ReadingEntry[] = [
-      { date: today, key: 'risale', book: 1, from: 0, to: 10 },
-      { date: today, key: 'risale', book: 0, from: 240, to: 254 },
+      { date: today, key: 'risale', book: 6, from: 0, to: 10 },
+      { date: today, key: 'risale', book: 0, from: 254, to: 268 },
     ];
-    expect(todayPortion(log, { seg: 1, page: 10 }, today)).toEqual({ start: { seg: 0, page: 240 }, end: { seg: 1, page: 36 }, read: 24, target: 50 });
+    expect(todayPortion(log, { seg: 6, page: 10 }, today)).toEqual({ start: { seg: 0, page: 254 }, end: { seg: 6, page: 36 }, read: 24, target: 50 });
   });
 
   it('ignores other days and other readings', () => {
@@ -103,9 +119,9 @@ describe('fromOldRisaleOrder', () => {
     expect(fromOldRisaleOrder({ seg: 3, page: 10 }, []).pos).toEqual({ seg: 4, page: 10 });
   });
 
-  it('uses the new seed for a spot she never set, or a book that left the plan', () => {
+  it('uses the new seed for a spot she never set, and keeps Mesnevî (back since 2026-12-21)', () => {
     expect(fromOldRisaleOrder({ seg: 14, page: 120 }, []).pos).toEqual(SEED_CURSORS.risale);
-    expect(fromOldRisaleOrder({ seg: 6, page: 10 }, []).pos).toEqual(SEED_CURSORS.risale); // Mesnevî
+    expect(fromOldRisaleOrder({ seg: 6, page: 10 }, []).pos).toEqual({ seg: 13, page: 10 }); // Mesnevî
   });
 
   it('renumbers risale log entries and keeps every page', () => {
@@ -116,7 +132,7 @@ describe('fromOldRisaleOrder', () => {
     ];
     expect(fromOldRisaleOrder({ seg: 4, page: 120 }, log).log).toEqual([
       { date: '2026-11-20', key: 'risale', book: 0, from: 100, to: 120 },
-      { date: '2026-11-19', key: 'risale', from: 0, to: 20 },
+      { date: '2026-11-19', key: 'risale', book: 14, from: 0, to: 20 },
       { date: '2026-11-19', key: 'khatm', from: 10, to: 20 },
     ]);
   });

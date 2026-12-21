@@ -1,7 +1,7 @@
 /**
- * Bottom tab bar — Today · [center mic] · Tasks. The center mic is a raised filled
- * forest circle: the universal "talk to Nidham" button (opens Capture). Two flat tabs
- * flank it. A hairline top border; styled from Nidham.dc.html. RTL-aware.
+ * Bottom tab bar — Today · Ibadah · [center mic] · Tasks · Goals. The center mic is a
+ * raised filled forest circle: the universal "talk to Nidham" button (opens Capture).
+ * Two flat tabs flank it on each side. A hairline top border; styled from Nidham.dc.html. RTL-aware.
  */
 
 import React from 'react';
@@ -10,9 +10,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, ff, fs } from '../theme/tokens';
 import { row } from '../theme/rtl';
 import { useI18n } from '../i18n/I18nContext';
-import { SunIcon, ListIcon, PlusIcon, BookIcon } from './Icons';
+import { SunIcon, ListIcon, PlusIcon, BookIcon, FolderIcon } from './Icons';
 
-export type ScreenName = 'today' | 'capture' | 'tasks' | 'ibadah';
+export type ScreenName = 'today' | 'capture' | 'tasks' | 'ibadah' | 'goals';
 
 function Tab({ label, active, icon, onPress }: { label: string; active: boolean; icon: (c: string) => React.ReactNode; onPress: () => void }) {
   const color = active ? colors.green : colors.muted2;
@@ -45,6 +45,7 @@ export function TabBar({ screen, onNavigate }: { screen: ScreenName; onNavigate:
       </Pressable>
 
       <Tab label={strings.navTasks} active={screen === 'tasks'} icon={(c) => <ListIcon color={c} />} onPress={() => onNavigate('tasks')} />
+      <Tab label={strings.navGoals} active={screen === 'goals'} icon={(c) => <FolderIcon size={22} color={c} />} onPress={() => onNavigate('goals')} />
     </View>
   );
 }
@@ -54,7 +55,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     justifyContent: 'space-around',
     paddingTop: 11,
-    paddingHorizontal: 28,
+    paddingHorizontal: 12,
     backgroundColor: colors.cream,
     borderTopWidth: 1,
     borderTopColor: colors.timeline,

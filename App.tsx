@@ -14,6 +14,7 @@ import { StoreProvider } from './src/state/store';
 import { CaptureScreen } from './src/screens/CaptureScreen';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { TasksScreen } from './src/screens/TasksScreen';
+import { GoalsScreen } from './src/screens/GoalsScreen';
 import { IbadahScreen } from './src/screens/IbadahScreen';
 import { ProjectDetailScreen } from './src/screens/ProjectDetailScreen';
 import { TaskDetailScreen } from './src/screens/TaskDetailScreen';
@@ -35,11 +36,18 @@ function AppInner() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [projectOpen, setProjectOpen] = useState<string | null>(null);
   const [taskOpen, setTaskOpen] = useState<string | null>(null);
+  // A goal shell to break down: Capture runs the project interview on its title.
+  const [breakdown, setBreakdown] = useState<{ id: string; title: string } | null>(null);
   usePrayerReminders(); // the 15-minute stop before each salah, as phone notifications
 
   const openProfile = () => setProfileOpen(true);
   const openProject = (id: string) => setProjectOpen(id);
   const openTask = (id: string) => setTaskOpen(id);
+  const breakDown = (id: string, title: string) => {
+    setProjectOpen(null);
+    setBreakdown({ id, title });
+    setScreen('capture');
+  };
 
   return (
     <View style={styles.root}>
@@ -49,9 +57,11 @@ function AppInner() {
         ) : screen === 'ibadah' ? (
           <IbadahScreen />
         ) : screen === 'tasks' ? (
-          <TasksScreen onOpenProfile={openProfile} onOpenProject={openProject} onOpenTask={openTask} />
+          <TasksScreen onOpenProfile={openProfile} onOpenTask={openTask} />
+        ) : screen === 'goals' ? (
+          <GoalsScreen onOpenProfile={openProfile} onOpenProject={openProject} />
         ) : (
-          <CaptureScreen onOpenProfile={openProfile} onOpenProject={openProject} onOpenTask={openTask} />
+          <CaptureScreen onOpenProfile={openProfile} onOpenProject={openProject} onOpenTask={openTask} breakdown={breakdown} onBreakdownTaken={() => setBreakdown(null)} />
         )}
       </View>
       <TabBar screen={screen} onNavigate={setScreen} />
@@ -62,7 +72,7 @@ function AppInner() {
       )}
       {projectOpen && (
         <View style={StyleSheet.absoluteFill}>
-          <ProjectDetailScreen projectId={projectOpen} onClose={() => setProjectOpen(null)} onOpenTask={openTask} />
+          <ProjectDetailScreen projectId={projectOpen} onClose={() => setProjectOpen(null)} onOpenTask={openTask} onBreakDown={breakDown} />
         </View>
       )}
       {taskOpen && (

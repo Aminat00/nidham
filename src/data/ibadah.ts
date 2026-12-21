@@ -30,29 +30,45 @@ export interface ReadingEntry {
 }
 
 /**
- * Her Risale-i Nur reading order: plan "Risalem II" on risaleoku.com (read 2026-12-09), 13 books,
- * 50 pages a day. Mesnevî-i Nûriye and Âsâ-yı Mûsâ are not in this plan. A cursor's `seg` is an
- * index into this list, so reordering it moves saved positions (see the guard in the store's hydrate).
- * `pages` is each book's last numbered page in the risaleoku.com reader (read 2026-12-09, sources in
- * docs/reference/risale-page-counts.md). The reader's first page is p. 4 (Muhâkemât: p. 5).
+ * The Risale-i Nur books. A book's index here is its id: a reading position's `seg` and a log
+ * entry's `book` point at it, so it never changes. Ids 0–12 keep the 2026-12-09 order; Mesnevî-i
+ * Nûriye and Âsâ-yı Mûsâ came back on 2026-12-21 as 13 and 14. The order a person reads them in is
+ * separate (`DEFAULT_RISALE_ORDER`, or their own in the readings setup).
+ * `pages`: Aminat's counts, 2026-12-21 ("the book pages are quite not right" for the risaleoku.com
+ * reader's numbers, see docs/reference/risale-page-counts.md).
  */
 export const RISALE_BOOKS: { name: string; ar: string; pages: number }[] = [
-  { name: 'Kastamonu Lâhikası', ar: 'ملحق قسطموني', pages: 254 },
-  { name: 'Sözler', ar: 'الكلمات', pages: 862 },
-  { name: 'Barla Lâhikası', ar: 'ملحق بارلا', pages: 397 },
-  { name: 'İşârât-ül İ‘câz', ar: 'إشارات الإعجاز', pages: 324 },
-  { name: 'Mektûbât', ar: 'المكتوبات', pages: 575 },
-  { name: 'Emirdağ Lâhikası 1', ar: 'ملحق أميرداغ ١', pages: 302 },
-  { name: 'Lem‘alar', ar: 'اللمعات', pages: 498 },
-  { name: 'İman ve Küfür Muvazeneleri', ar: 'موازين الإيمان والكفر', pages: 208 },
-  { name: 'Şuâlar', ar: 'الشعاعات', pages: 653 },
-  { name: 'Emirdağ Lâhikası 2', ar: 'ملحق أميرداغ ٢', pages: 257 },
-  { name: 'Tarihçe-i Hayât', ar: 'سيرة حياة', pages: 719 },
-  { name: 'Sikke-i Tasdîk-i Gaybî', ar: 'سكة تصديق الغيبي', pages: 269 },
-  { name: 'Muhâkemât', ar: 'المحاكمات', pages: 143 },
+  { name: 'Kastamonu Lâhikası', ar: 'ملحق قسطموني', pages: 268 },
+  { name: 'Sözler', ar: 'الكلمات', pages: 792 },
+  { name: 'Barla Lâhikası', ar: 'ملحق بارلا', pages: 384 },
+  { name: 'İşârât-ül İ‘câz', ar: 'إشارات الإعجاز', pages: 231 },
+  { name: 'Mektûbât', ar: 'المكتوبات', pages: 524 },
+  { name: 'Emirdağ Lâhikası 1', ar: 'ملحق أميرداغ ١', pages: 288 },
+  { name: 'Lem‘alar', ar: 'اللمعات', pages: 450 },
+  { name: 'İman ve Küfür Muvazeneleri', ar: 'موازين الإيمان والكفر', pages: 268 },
+  { name: 'Şuâlar', ar: 'الشعاعات', pages: 764 },
+  { name: 'Emirdağ Lâhikası 2', ar: 'ملحق أميرداغ ٢', pages: 247 },
+  { name: 'Tarihçe-i Hayât', ar: 'سيرة حياة', pages: 741 },
+  { name: 'Sikke-i Tasdîk-i Gaybî', ar: 'سكة تصديق الغيبي', pages: 271 },
+  { name: 'Muhâkemât', ar: 'المحاكمات', pages: 172 },
+  { name: 'Mesnevî-i Nûriye', ar: 'المثنوي العربي النوري', pages: 272 },
+  { name: 'Âsâ-yı Mûsâ', ar: 'عصا موسى', pages: 256 },
 ];
 
-export const RISALE_TOTAL = RISALE_BOOKS.reduce((a, b) => a + b.pages, 0); // 5,461 (see docs/reference/risale-page-counts.md)
+export const RISALE_TOTAL = RISALE_BOOKS.reduce((a, b) => a + b.pages, 0); // 5,928
+
+/** Aminat's reading order (2026-12-21), as book ids. Anyone can reorder theirs in Profile. */
+export const DEFAULT_RISALE_ORDER: number[] = [3, 1, 2, 4, 0, 6, 13, 5, 7, 9, 14, 10, 8, 11, 12];
+
+/** True if `order` lists every book exactly once. */
+export const isRisaleOrder = (order: unknown): order is number[] =>
+  Array.isArray(order) && order.length === RISALE_BOOKS.length && RISALE_BOOKS.every((_, i) => order.includes(i));
+
+/** Pages read so far through the whole Risale, in this order: the books before the current one plus its page. */
+export function risaleReadSoFar(pos: CursorPos, order: number[] = DEFAULT_RISALE_ORDER): number {
+  const at = order.indexOf(pos.seg);
+  return order.slice(0, Math.max(0, at)).reduce((n, b) => n + RISALE_BOOKS[b].pages, 0) + pos.page;
+}
 
 /** Aminat's daily Risale-i Nur portion (decided 2026-12-08). */
 export const RISALE_PER_DAY = 50;
@@ -115,9 +131,10 @@ export const BINARY_DEFS: BinaryDef[] = [...QURAN_DEFS, ...AWRAD_DEFS];
 /** How many things there are to do in a day: the readings plus the ticks. */
 export const DAILY_ITEMS = CURSOR_ORDER.length + BINARY_DEFS.length;
 
-/** The user's real starting positions. Risale = Kastamonu Lâhikası (index 0), page 181 (2026-12-09). */
+/** Where a new person starts: the first book in the default order, before its first page. Aminat's own
+ *  position lives in her saved state; anyone sets theirs with "Change position" (2026-12-21). */
 export const SEED_CURSORS: Record<CursorKey, CursorPos> = {
-  risale: { seg: 0, page: 181 },
+  risale: { seg: DEFAULT_RISALE_ORDER[0], page: 0 },
   khatm: { seg: 0, page: 0 },
   jawshan: { seg: 0, page: 0 },
   hizb: { seg: 0, page: 0 },
@@ -126,9 +143,9 @@ export const SEED_CURSORS: Record<CursorKey, CursorPos> = {
 
 /**
  * The book order before 2026-12-09 (15 books, İşârât first). Index = old `seg`; value = the same
- * book's index in RISALE_BOOKS, or -1 for Mesnevî-i Nûriye and Âsâ-yı Mûsâ, which left the plan.
+ * book's id in RISALE_BOOKS (Mesnevî-i Nûriye and Âsâ-yı Mûsâ are 13 and 14 again since 2026-12-21).
  */
-const OLD_TO_NEW = [3, 1, 2, 4, 0, 6, -1, 5, 7, 9, -1, 10, 8, 11, 12];
+const OLD_TO_NEW = [3, 1, 2, 4, 0, 6, 13, 5, 7, 9, 14, 10, 8, 11, 12];
 const OLD_SEED: CursorPos = { seg: 14, page: 120 };
 
 /**
@@ -183,12 +200,13 @@ export function suggestedTarget(key: CursorKey, pos: CursorPos): number | null {
  * when a book is finished, and resets a cycle reading (Hizb) when it reaches the end.
  * Pure — returns the next position; the store persists it.
  */
-export function advance(key: CursorKey, pos: CursorPos, toPage: number): CursorPos {
+export function advance(key: CursorKey, pos: CursorPos, toPage: number, order: number[] = DEFAULT_RISALE_ORDER): CursorPos {
   const def = CURSOR_DEFS[key];
   if (def.multiSeg) {
     // Finished the book → roll to the next one (if any), else stay at the last page.
-    if (toPage >= RISALE_BOOKS[pos.seg].pages && pos.seg < RISALE_BOOKS.length - 1) {
-      return { seg: pos.seg + 1, page: 0 };
+    const next = order[order.indexOf(pos.seg) + 1];
+    if (toPage >= RISALE_BOOKS[pos.seg].pages && next !== undefined && order.includes(pos.seg)) {
+      return { seg: next, page: 0 };
     }
     return { seg: pos.seg, page: toPage };
   }
@@ -210,7 +228,7 @@ export interface Span {
  * the end of the last one; other readings stop at their end (a cycle starts its next round).
  * Returns the new position and the stretches read, one per book.
  */
-export function advanceBy(key: CursorKey, pos: CursorPos, pages: number): { pos: CursorPos; spans: Span[] } {
+export function advanceBy(key: CursorKey, pos: CursorPos, pages: number, order: number[] = DEFAULT_RISALE_ORDER): { pos: CursorPos; spans: Span[] } {
   let left = Math.floor(pages);
   if (!(left > 0)) return { pos, spans: [] };
   if (!CURSOR_DEFS[key].multiSeg) {
@@ -225,7 +243,7 @@ export function advanceBy(key: CursorKey, pos: CursorPos, pages: number): { pos:
     if (to === cur.page) break; // already at the end of the last book
     spans.push({ book: cur.seg, from: cur.page, to });
     left -= to - cur.page;
-    cur = advance(key, cur, to);
+    cur = advance(key, cur, to, order);
     if (cur.page === total) break; // the last book is finished; advance() keeps us there
   }
   return { pos: cur, spans };
@@ -252,6 +270,7 @@ export function todayPortion(
   today: string,
   perDay: number = RISALE_PER_DAY,
   key: CursorKey = 'risale',
+  order: number[] = DEFAULT_RISALE_ORDER,
 ): { start: CursorPos; end: CursorPos; read: number; target: number } {
   const todays = log.filter((e) => e.date === today && e.key === key);
   const read = todays.reduce((n, e) => n + (e.to - e.from), 0);
@@ -260,5 +279,5 @@ export function todayPortion(
     const at = { seg: e.book ?? 0, page: e.from };
     if (todays[0] === e || at.seg < start.seg || (at.seg === start.seg && at.page < start.page)) start = at;
   }
-  return { start, end: advanceBy(key, start, perDay).pos, read, target: perDay };
+  return { start, end: advanceBy(key, start, perDay, order).pos, read, target: perDay };
 }

@@ -83,3 +83,24 @@ describe('any item can be timed (2026-12-09)', () => {
     expect(minutesOn(list, 'ib_yasin', '2026-12-09')).toBe(9);
   });
 });
+
+describe('time log (2026-12-21)', () => {
+  const { cleanNote, dayLog } = require('./focusLog');
+  it('cleans a note to one trimmed line, empty is null', () => {
+    expect(cleanNote('  PR review\n #123 ')).toBe('PR review #123');
+    expect(cleanNote('   ')).toBeNull();
+    expect(cleanNote(undefined)).toBeNull();
+    expect(cleanNote('x'.repeat(300))).toHaveLength(200);
+  });
+  it("lists only the day's finished sessions, oldest first", () => {
+    const s = (id: string, day: string, startedAt: string, stoppedAt: string | null, focusedMin: number | null) =>
+      ({ id, itemId: 'rh_lg-work', day, startedAt, stoppedAt, focusedMin, pausedMs: 0, interruptions: 0, window: 'anytime' });
+    const list = [
+      s('b', '2026-12-21', '2026-12-21T09:00:00Z', '2026-12-21T10:00:00Z', 60),
+      s('a', '2026-12-21', '2026-12-21T06:00:00Z', '2026-12-21T07:00:00Z', 60),
+      s('running', '2026-12-21', '2026-12-21T11:00:00Z', null, null),
+      s('other-day', '2026-12-20', '2026-12-20T06:00:00Z', '2026-12-20T07:00:00Z', 60),
+    ];
+    expect(dayLog(list, '2026-12-21').map((x: { id: string }) => x.id)).toEqual(['a', 'b']);
+  });
+});

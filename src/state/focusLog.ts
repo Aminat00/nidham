@@ -58,3 +58,14 @@ export function minutesPerPage(list: FocusSession[], itemId: string): number | n
   }
   return pages > 0 ? min / pages : null;
 }
+
+/** Trimmed one-line note, max 200 chars; empty becomes null. */
+export function cleanNote(text: string | null | undefined): string | null {
+  const t = (text ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  return t || null;
+}
+
+/** Finished sessions of one day, oldest first. The day's time log. */
+export function dayLog(list: FocusSession[], day: string): FocusSession[] {
+  return list.filter((s) => s.day === day && s.stoppedAt && s.focusedMin).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+}
